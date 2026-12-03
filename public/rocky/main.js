@@ -19,7 +19,6 @@ import {
 } from './limbCollision.js';
 
 const canvas = document.getElementById('rocky-canvas');
-const hudStatus = document.getElementById('stability-badge');
 const hudPhrase = document.getElementById('phrase-pill');
 const hudHover = document.getElementById('hover-tip');
 const digitBar = document.getElementById('digit-bar');
@@ -28,6 +27,13 @@ const btnLower = document.getElementById('btn-lower');
 const btnAudio = document.getElementById('btn-audio');
 const controlsPanel = document.getElementById('controls-panel');
 const btnStandaloneControls = document.getElementById('btn-standalone-controls');
+
+function syncAudioButton(on) {
+  if (!btnAudio) return;
+  btnAudio.classList.toggle('is-active', on);
+  btnAudio.setAttribute('aria-pressed', on ? 'true' : 'false');
+  btnAudio.title = on ? 'Eridian Audio (On)' : 'Eridian Audio (Muted)';
+}
 
 let controlsOpen = false;
 
@@ -256,8 +262,8 @@ function triggerDigit(id, isUserInitiated = true) {
     const evictedSpec = res.evictedId !== null ? DIGIT_SPECS[res.evictedId] : null;
     showPhrase(
       evictedSpec
-        ? `Planting ${evictedSpec.name} first to keep 3 legs grounded…`
-        : `Stabilizing 3 legs before ${spec.name}…`,
+        ? `Planting ${evictedSpec.name} first to keep ${MIN_GROUNDED} legs grounded…`
+        : `Stabilizing ${MIN_GROUNDED} legs before ${spec.name}…`,
       2.6
     );
   } else if (res.action === 'lowered') {
@@ -288,7 +294,7 @@ if (digitBar) {
   for (const spec of DIGIT_SPECS) {
     const btn = document.createElement('button');
     btn.type = 'button';
-    btn.className = 'digit-btn';
+    btn.className = 'panel-btn digit-btn';
     btn.dataset.digitId = String(spec.id);
     btn.innerHTML = `<span class="digit-dot"></span><span class="digit-label">${spec.label}</span>`;
     btn.addEventListener('click', () => triggerDigit(spec.id, true));
@@ -311,8 +317,7 @@ if (btnLower) {
 if (btnAudio) {
   btnAudio.addEventListener('click', async () => {
     const on = await audio.toggle();
-    btnAudio.classList.toggle('active', on);
-    btnAudio.textContent = on ? 'Eridian Audio: On' : 'Eridian Audio: Off';
+    syncAudioButton(on);
     if (on) {
       audio.playChord(DIGIT_SPECS[0].chordHz, 0.7);
     }
@@ -320,12 +325,7 @@ if (btnAudio) {
 }
 
 function syncHudButtons() {
-  const grounded = stability.getGroundedCount();
   const queued = stability.getQueuedLimbId();
-  if (hudStatus) {
-    hudStatus.textContent = `${grounded}/5 grounded · min ${MIN_GROUNDED}`;
-    hudStatus.dataset.low = grounded === MIN_GROUNDED ? 'true' : 'false';
-  }
   for (let i = 0; i < LIMB_COUNT; i++) {
     const btn = digitButtons[i];
     if (!btn) continue;
@@ -447,10 +447,7 @@ window.addEventListener('message', (ev) => {
     } else if (ev.data.type === 'lc:stop-sensors') {
       if (audio.enabled) {
         void audio.toggle().then((on) => {
-          if (btnAudio) {
-            btnAudio.classList.toggle('active', on);
-            btnAudio.textContent = on ? 'Eridian Audio: On' : 'Eridian Audio: Off';
-          }
+          syncAudioButton(on);
         });
       }
     }

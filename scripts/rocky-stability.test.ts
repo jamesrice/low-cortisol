@@ -37,57 +37,60 @@ describe('Rocky 5-digit stability controller', () => {
     assert.deepEqual(ctrl.getActiveGestures(), []);
   });
 
-  it('allows up to 2 digits gesturing simultaneously while keeping 3 grounded', () => {
+  it('allows up to 3 digits gesturing simultaneously while keeping 2 grounded', () => {
     const ctrl = createStabilityController();
     assert.equal(ctrl.toggleDigit(0).action, 'activated');
     assert.equal(ctrl.toggleDigit(1).action, 'activated');
-    assertInvariant(ctrl, 'after activating 2 digits');
-    assert.equal(ctrl.getGroundedCount(), 3);
+    assert.equal(ctrl.toggleDigit(2).action, 'activated');
+    assertInvariant(ctrl, 'after activating 3 digits');
+    assert.equal(ctrl.getGroundedCount(), 2);
 
     for (let i = 0; i < 60; i++) {
       ctrl.update(1 / 60);
       assertInvariant(ctrl, `frame ${i}`);
     }
-    assert.deepEqual(ctrl.getActiveGestures(), [0, 1]);
+    assert.deepEqual(ctrl.getActiveGestures(), [0, 1, 2]);
   });
 
-  it('plants the oldest raised digit BEFORE lifting a 3rd digit so >= 3 stay grounded every frame', () => {
+  it('plants the oldest raised digit BEFORE lifting a 4th digit so >= 2 stay grounded every frame', () => {
     const ctrl = createStabilityController();
     ctrl.toggleDigit(0);
     ctrl.toggleDigit(1);
+    ctrl.toggleDigit(2);
     for (let i = 0; i < 30; i++) ctrl.update(1 / 60);
 
-    // Activate 3rd digit: digit 0 (oldest) must start planting, digit 2 must be queued
-    const res = ctrl.toggleDigit(2);
+    // Activate 4th digit: digit 0 (oldest) must start planting, digit 3 must be queued
+    const res = ctrl.toggleDigit(3);
     assert.equal(res.action, 'queued');
     assert.equal(res.evictedId, 0);
     assert.equal(ctrl.limbs[0].state, 'planting');
-    assert.equal(ctrl.limbs[2].state, 'grounded');
-    assertInvariant(ctrl, 'immediately after 3rd click');
+    assert.equal(ctrl.limbs[3].state, 'grounded');
+    assertInvariant(ctrl, 'immediately after 4th click');
 
-    // Step frame-by-frame until digit 0 lands and digit 2 lifts
-    let digit2Activated = false;
+    // Step frame-by-frame until digit 0 lands and digit 3 lifts
+    let digit3Activated = false;
     for (let i = 0; i < 60; i++) {
       const ev = ctrl.update(1 / 60);
       assertInvariant(ctrl, `eviction frame ${i}`);
-      if (ev.activated.includes(2)) {
-        digit2Activated = true;
-        // At the moment digit 2 activates, digit 0 must already be completely grounded
+      if (ev.activated.includes(3)) {
+        digit3Activated = true;
+        // At the moment digit 3 activates, digit 0 must already be completely grounded
         assert.equal(ctrl.limbs[0].state, 'grounded');
         assert.equal(ctrl.limbs[0].lift, 0);
       }
     }
 
-    assert.ok(digit2Activated, 'digit 2 should activate once digit 0 touches down');
-    assert.deepEqual(ctrl.getActiveGestures(), [1, 2]);
+    assert.ok(digit3Activated, 'digit 3 should activate once digit 0 touches down');
+    assert.deepEqual(ctrl.getActiveGestures(), [1, 2, 3]);
   });
 
-  it('refuses resituate steps whenever lifting would drop grounded count below 3', () => {
+  it('refuses resituate steps whenever lifting would drop grounded count below 2', () => {
     const ctrl = createStabilityController();
     ctrl.toggleDigit(0);
-    // 1 gesturing -> 1 step is allowed (total 2 lifted, 3 grounded)
+    ctrl.toggleDigit(1);
+    // 2 gesturing -> 1 step is allowed (total 3 lifted, 2 grounded)
     assert.equal(ctrl.requestStep(3), true);
-    assertInvariant(ctrl, '1 gesture + 1 step');
+    assertInvariant(ctrl, '2 gestures + 1 step');
     // A second simultaneous step must be refused
     assert.equal(ctrl.requestStep(4), false);
     assertInvariant(ctrl, 'refused 2nd step');
@@ -99,7 +102,7 @@ describe('Rocky 5-digit stability controller', () => {
     assert.equal(ctrl.limbs[3].state, 'grounded');
   });
 
-  it('maintains >= 3 grounded under rapid chaotic clicking across all 5 digits', () => {
+  it('maintains >= 2 grounded under rapid chaotic clicking across all 5 digits', () => {
     const ctrl = createStabilityController();
     const clicks = [0, 1, 2, 3, 4, 2, 0, 4, 1, 3, 0, 2, 4];
     for (const id of clicks) {

@@ -48,7 +48,7 @@ export const LOW_CORTISOL_SCENES: ReadonlyArray<SceneDescriptor> = [
   {
     id: 'rocky',
     name: 'Rocky',
-    subtitle: '5-digit Eridian companion with 3-leg stability',
+    subtitle: '5-digit Eridian companion with 2-leg stability',
     motionTracker: 'pointer-only',
   },
 ];

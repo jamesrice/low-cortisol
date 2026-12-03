@@ -13,7 +13,9 @@
         --muted: rgba(214, 194, 172, 0.68);
         --accent: #f2b974;
         --accent-soft: rgba(242, 185, 116, 0.2);
+        --accent-hover: rgba(242, 185, 116, 0.14);
         --accent-border: rgba(242, 185, 116, 0.48);
+        --accent-ink: #1a1007;
         --verdigris: #5cb397;
       }
 
@@ -71,12 +73,85 @@
         color: var(--text);
       }
 
+      /* Upper-right audio icon button matching Low Cortisol sensory-dock */
+      .sensory-dock {
+        position: fixed;
+        top: max(16px, env(safe-area-inset-top));
+        right: max(16px, env(safe-area-inset-right));
+        z-index: 20;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        pointer-events: none;
+      }
+
+      .sensory-btn {
+        position: relative;
+        pointer-events: auto;
+        appearance: none;
+        width: 40px;
+        height: 40px;
+        padding: 0;
+        border-radius: 50%;
+        border: 1px solid var(--glass-border);
+        background: var(--glass);
+        backdrop-filter: blur(14px);
+        -webkit-backdrop-filter: blur(14px);
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+        color: var(--muted);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        touch-action: manipulation;
+        transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease, transform 0.16s ease;
+      }
+
+      .sensory-btn svg {
+        width: 18px;
+        height: 18px;
+        stroke: currentColor;
+        fill: none;
+        stroke-width: 1.75;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        pointer-events: none;
+      }
+
+      .sensory-btn:hover {
+        color: var(--text);
+        border-color: var(--accent-border);
+        background: var(--accent-hover);
+      }
+
+      .sensory-btn:active {
+        transform: scale(0.95);
+      }
+
+      .sensory-btn.is-active {
+        color: var(--accent-ink);
+        border-color: var(--accent);
+        background: var(--accent);
+      }
+
+      .sensory-btn .icon-on {
+        display: none;
+      }
+
+      .sensory-btn.is-active .icon-off {
+        display: none;
+      }
+
+      .sensory-btn.is-active .icon-on {
+        display: block;
+      }
+
       /* Collapsible Upper-Left Controls Panel (matches Low Cortisol panels) */
       #controls-panel {
         position: fixed;
         top: 64px;
         left: 16px;
-        width: min(272px, calc(100vw - 32px));
+        width: min(264px, calc(100vw - 32px));
         max-height: calc(100vh - 84px);
         overflow-y: auto;
         z-index: 18;
@@ -102,44 +177,6 @@
         pointer-events: auto;
       }
 
-      .panel-header {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 8px;
-        padding-bottom: 10px;
-        border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-      }
-
-      .panel-heading {
-        font-size: 12px;
-        font-weight: 600;
-        letter-spacing: 0.04em;
-        text-transform: uppercase;
-        color: var(--muted);
-      }
-
-      #stability-badge {
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        font-size: 12px;
-        font-weight: 500;
-        color: var(--text);
-      }
-
-      #stability-badge::before {
-        content: '';
-        width: 7px;
-        height: 7px;
-        border-radius: 50%;
-        background: var(--verdigris);
-      }
-
-      #stability-badge[data-low='true']::before {
-        background: var(--accent);
-      }
-
       .section-label {
         font-size: 12px;
         font-weight: 500;
@@ -153,7 +190,7 @@
         gap: 6px;
       }
 
-      button {
+      .panel-btn {
         appearance: none;
         border: 1px solid rgba(255, 255, 255, 0.1);
         background: rgba(255, 255, 255, 0.04);
@@ -170,12 +207,12 @@
         text-align: left;
       }
 
-      button:hover {
+      .panel-btn:hover {
         background: rgba(255, 255, 255, 0.09);
         border-color: var(--accent-border);
       }
 
-      button:active {
+      .panel-btn:active {
         transform: scale(0.98);
       }
 
@@ -224,16 +261,6 @@
 
       .action-btn {
         justify-content: center;
-      }
-
-      .action-btn.full {
-        width: 100%;
-      }
-
-      .action-btn.active {
-        background: var(--accent-soft);
-        border-color: var(--accent-border);
-        color: var(--accent);
       }
 
       .panel-note {
@@ -297,29 +324,44 @@
 
     <div id="standalone-bar">
       <span class="standalone-title">Rocky</span>
-      <button id="btn-standalone-controls" type="button" class="action-btn">Controls</button>
+      <button id="btn-standalone-controls" type="button" class="panel-btn action-btn">Controls</button>
+    </div>
+
+    <div class="sensory-dock" aria-label="Audio control">
+      <button
+        id="btn-audio"
+        class="sensory-btn"
+        type="button"
+        aria-pressed="false"
+        aria-label="Toggle Eridian audio"
+        title="Eridian Audio (Muted)"
+      >
+        <svg class="icon-off" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M11 5 6 9H3v6h3l5 4V5Z" />
+          <path d="M22 9.5 17 14.5" />
+          <path d="M17 9.5 22 14.5" />
+        </svg>
+        <svg class="icon-on" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M11 5 6 9H3v6h3l5 4V5Z" />
+          <path d="M15.5 8.8a4.8 4.8 0 0 1 0 6.4" />
+          <path d="M18.6 6a8.8 8.8 0 0 1 0 12" />
+        </svg>
+      </button>
     </div>
 
     <aside id="controls-panel" aria-label="Rocky controls">
-      <div class="panel-header">
-        <span class="panel-heading">Stance</span>
-        <span id="stability-badge">5/5 grounded · min 3</span>
-      </div>
-
       <div>
         <div class="section-label">Digits (click limbs or keys 1–5)</div>
         <div id="digit-bar"></div>
       </div>
 
       <div class="action-row">
-        <button id="btn-resituate" type="button" class="action-btn">Resituate</button>
-        <button id="btn-lower" type="button" class="action-btn">Lower All</button>
+        <button id="btn-resituate" type="button" class="panel-btn action-btn">Resituate</button>
+        <button id="btn-lower" type="button" class="panel-btn action-btn">Lower All</button>
       </div>
 
-      <button id="btn-audio" type="button" class="action-btn full">Eridian Audio: Off</button>
-
       <p class="panel-note">
-        At least 3 legs always stay grounded. Drag anywhere to orbit; scroll to zoom.
+        At least 2 legs always stay grounded. Drag anywhere to orbit; scroll to zoom.
       </p>
     </aside>
 

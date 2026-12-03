@@ -1,14 +1,14 @@
 /**
  * 5-Digit Stability Controller for Rocky (Project Hail Mary).
  *
- * Enforces the physical invariant that at least MIN_GROUNDED (3) of the 5 limbs
+ * Enforces the physical invariant that at least MIN_GROUNDED (2) of the 5 limbs
  * are ALWAYS planted on the ground at every instant — never allowing more than
- * MAX_LIFTED (2) limbs off the ground simultaneously (whether gesturing or stepping).
+ * MAX_LIFTED (3) limbs off the ground simultaneously (whether gesturing or stepping).
  */
 
 export const LIMB_COUNT = 5;
-export const MIN_GROUNDED = 3;
-export const MAX_LIFTED = LIMB_COUNT - MIN_GROUNDED; // 2
+export const MIN_GROUNDED = 2;
+export const MAX_LIFTED = LIMB_COUNT - MIN_GROUNDED; // 3
 
 export const DIGIT_SPECS = [
   {
