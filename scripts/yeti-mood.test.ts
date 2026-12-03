@@ -22,23 +22,30 @@ describe('Yeti emotional, calming & attention-seeking state machine', () => {
     assert.ok(expr.pupilDilation > 0.6, 'Nurturing Yeti should have warmly dilated pupils');
   });
 
-  it('seeks attention when left idle and emits attention cues', () => {
+  it('looks straight at user with an "ummmm" purr at 15s and unleashes a big growl & howl at 30s', () => {
     const mood = createYetiMoodController();
-    const seenEvents: string[] = [];
+    const seenAt16: string[] = [];
 
-    for (let i = 0; i < 900; i++) {
-      const evs = mood.update(1 / 60);
-      seenEvents.push(...evs);
+    // Advance 16 seconds untouched (960 frames @ 60fps)
+    for (let i = 0; i < 960; i++) {
+      seenAt16.push(...mood.update(1 / 60));
     }
 
+    assert.ok(seenAt16.includes('seek-ummm'), `Expected seek-ummm event by 15s, got ${JSON.stringify(seenAt16)}`);
     assert.equal(mood.state.phase, 'seeking');
-    assert.ok(mood.state.attentionNeed >= 0.48, 'Attention need should rise when idle');
-    assert.ok(
-      seenEvents.some((e) => e === 'seek-coo' || e === 'seek-tilt'),
-      `Expected attention-seeking cue event, got ${JSON.stringify(seenEvents)}`
-    );
-    const expr = mood.getExpressionTargets();
-    assert.ok(expr.headTiltTarget > 0.1, 'Attention-seeking Yeti should tilt head curiously');
+    const expr16 = mood.getExpressionTargets();
+    assert.equal(expr16.stareAtUser, true, 'Yeti should look straight at the user after 15s untouched');
+    assert.ok(expr16.headTiltTarget > 0.1, 'Attention-seeking Yeti should tilt head curiously');
+
+    // Advance another 15 seconds untouched (total ~31s) -> big growl & howl!
+    const seenAt31: string[] = [];
+    for (let i = 0; i < 900; i++) {
+      seenAt31.push(...mood.update(1 / 60));
+    }
+    assert.ok(seenAt31.includes('growl-howl'), `Expected growl-howl event at 30s, got ${JSON.stringify(seenAt31)}`);
+    assert.equal(mood.state.phase, 'howling');
+    const expr31 = mood.getExpressionTargets();
+    assert.ok(expr31.mouthOpen > 0.3, `Expected wide open mouth during howl, got ${expr31.mouthOpen}`);
   });
 
   it('triggers playful booped reaction with cross-eye focus and shake on nose boop', () => {

@@ -296,6 +296,180 @@ export function createYetiAudio() {
     puff.stop(now + 0.45);
   }
 
+  /** Sweet little "ummmm?" purr-hum after 15s of no touching when looking straight at user. */
+  function playAttentionUmmm() {
+    if (!enabled || !ctx || !master) return;
+    if (ctx.state !== 'running') ctx.resume().catch(() => {});
+    const now = ctx.currentTime;
+
+    // Warm nasal "ummmm?" fundamental + harmonic
+    const osc1 = ctx.createOscillator();
+    osc1.type = 'triangle';
+    osc1.frequency.setValueAtTime(102, now);
+    osc1.frequency.exponentialRampToValueAtTime(126, now + 0.35);
+    osc1.frequency.exponentialRampToValueAtTime(144, now + 0.78);
+    osc1.frequency.exponentialRampToValueAtTime(132, now + 1.05);
+
+    const osc2 = ctx.createOscillator();
+    osc2.type = 'sine';
+    osc2.frequency.setValueAtTime(204, now);
+    osc2.frequency.exponentialRampToValueAtTime(252, now + 0.35);
+    osc2.frequency.exponentialRampToValueAtTime(288, now + 0.78);
+
+    // Gentle purr flutter AM on the "ummmm"
+    const lfo = ctx.createOscillator();
+    lfo.type = 'sine';
+    lfo.frequency.value = 18;
+    const lfoGain = ctx.createGain();
+    lfoGain.gain.value = 0.06;
+
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(290, now);
+    filter.frequency.linearRampToValueAtTime(420, now + 0.75);
+    filter.Q.value = 2.2;
+
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(0.28, now + 0.16);
+    gain.gain.setValueAtTime(0.24, now + 0.72);
+    gain.gain.exponentialRampToValueAtTime(0.0005, now + 1.18);
+
+    lfo.connect(lfoGain);
+    lfoGain.connect(gain.gain);
+
+    osc1.connect(filter);
+    osc2.connect(filter);
+    filter.connect(gain);
+    gain.connect(master);
+
+    osc1.start(now);
+    osc2.start(now);
+    lfo.start(now);
+    osc1.stop(now + 1.22);
+    osc2.stop(now + 1.22);
+    lfo.stop(now + 1.22);
+  }
+
+  /** Big dramatic deep chest growl rising into a resonant mountain howl after 30s untouched! */
+  function playGrowlHowl() {
+    if (!enabled || !ctx || !master || !noiseBuffer) return;
+    if (ctx.state !== 'running') ctx.resume().catch(() => {});
+    const now = ctx.currentTime;
+
+    // 1. Deep sub-bass guttural growl (0.0s -> 1.15s)
+    const growlOsc = ctx.createOscillator();
+    growlOsc.type = 'sawtooth';
+    growlOsc.frequency.setValueAtTime(62, now);
+    growlOsc.frequency.linearRampToValueAtTime(52, now + 0.55);
+    growlOsc.frequency.exponentialRampToValueAtTime(98, now + 1.15);
+
+    const growlSub = ctx.createOscillator();
+    growlSub.type = 'triangle';
+    growlSub.frequency.setValueAtTime(34, now);
+    growlSub.frequency.linearRampToValueAtTime(48, now + 1.1);
+
+    const growlLfo = ctx.createOscillator();
+    growlLfo.type = 'sine';
+    growlLfo.frequency.value = 26;
+    const growlMod = ctx.createGain();
+    growlMod.gain.value = 18;
+    growlLfo.connect(growlMod);
+    growlMod.connect(growlOsc.frequency);
+
+    const growlFilter = ctx.createBiquadFilter();
+    growlFilter.type = 'lowpass';
+    growlFilter.frequency.setValueAtTime(220, now);
+    growlFilter.frequency.linearRampToValueAtTime(420, now + 0.9);
+    growlFilter.Q.value = 2.6;
+
+    const growlGain = ctx.createGain();
+    growlGain.gain.setValueAtTime(0.0001, now);
+    growlGain.gain.linearRampToValueAtTime(0.46, now + 0.18);
+    growlGain.gain.setValueAtTime(0.42, now + 0.85);
+    growlGain.gain.exponentialRampToValueAtTime(0.0005, now + 1.45);
+
+    growlOsc.connect(growlFilter);
+    growlSub.connect(growlFilter);
+    growlFilter.connect(growlGain);
+    growlGain.connect(master);
+
+    growlOsc.start(now);
+    growlSub.start(now);
+    growlLfo.start(now);
+    growlOsc.stop(now + 1.5);
+    growlSub.stop(now + 1.5);
+    growlLfo.stop(now + 1.5);
+
+    // 2. Soaring resonant mountain howl (0.75s -> 3.1s)
+    const hStart = now + 0.72;
+    const howlMain = ctx.createOscillator();
+    howlMain.type = 'sawtooth';
+    howlMain.frequency.setValueAtTime(118, hStart);
+    howlMain.frequency.exponentialRampToValueAtTime(285, hStart + 0.65);
+    howlMain.frequency.exponentialRampToValueAtTime(262, hStart + 1.35);
+    howlMain.frequency.exponentialRampToValueAtTime(128, hStart + 2.35);
+
+    const howlHarm = ctx.createOscillator();
+    howlHarm.type = 'triangle';
+    howlHarm.frequency.setValueAtTime(177, hStart);
+    howlHarm.frequency.exponentialRampToValueAtTime(426, hStart + 0.65);
+    howlHarm.frequency.exponentialRampToValueAtTime(192, hStart + 2.35);
+
+    // Formant vocal filter ("ooooh-AAAAH-ooooh")
+    const vocalFilter = ctx.createBiquadFilter();
+    vocalFilter.type = 'bandpass';
+    vocalFilter.frequency.setValueAtTime(420, hStart);
+    vocalFilter.frequency.exponentialRampToValueAtTime(860, hStart + 0.7);
+    vocalFilter.frequency.exponentialRampToValueAtTime(340, hStart + 2.35);
+    vocalFilter.Q.value = 3.2;
+
+    const howlGain = ctx.createGain();
+    howlGain.gain.setValueAtTime(0.0001, hStart);
+    howlGain.gain.linearRampToValueAtTime(0.52, hStart + 0.42);
+    howlGain.gain.setValueAtTime(0.46, hStart + 1.35);
+    howlGain.gain.exponentialRampToValueAtTime(0.0005, hStart + 2.45);
+
+    howlMain.connect(vocalFilter);
+    howlHarm.connect(vocalFilter);
+    vocalFilter.connect(howlGain);
+    howlGain.connect(master);
+
+    // Alpine canyon echo tap
+    const delay = ctx.createDelay(0.6);
+    delay.delayTime.value = 0.28;
+    const echoGain = ctx.createGain();
+    echoGain.gain.value = 0.28;
+    howlGain.connect(delay);
+    delay.connect(echoGain);
+    echoGain.connect(master);
+
+    howlMain.start(hStart);
+    howlHarm.start(hStart);
+    howlMain.stop(hStart + 2.55);
+    howlHarm.stop(hStart + 2.55);
+
+    // 3. Roaring breath noise layer
+    const roarNoise = ctx.createBufferSource();
+    roarNoise.buffer = noiseBuffer;
+    const rf = ctx.createBiquadFilter();
+    rf.type = 'bandpass';
+    rf.frequency.setValueAtTime(320, now);
+    rf.frequency.exponentialRampToValueAtTime(780, hStart + 0.65);
+    rf.frequency.exponentialRampToValueAtTime(240, hStart + 2.2);
+    rf.Q.value = 1.4;
+    const rg = ctx.createGain();
+    rg.gain.setValueAtTime(0.0001, now);
+    rg.gain.linearRampToValueAtTime(0.28, hStart + 0.35);
+    rg.gain.exponentialRampToValueAtTime(0.0005, hStart + 2.25);
+
+    roarNoise.connect(rf);
+    rf.connect(rg);
+    rg.connect(master);
+    roarNoise.start(now);
+    roarNoise.stop(hStart + 2.35);
+  }
+
   return {
     get enabled() {
       return enabled;
@@ -303,6 +477,8 @@ export function createYetiAudio() {
     toggle,
     updateContinuous,
     playAttentionCoo,
+    playAttentionUmmm,
+    playGrowlHowl,
     playNurturingSigh,
     playNoseBoopHuff,
   };

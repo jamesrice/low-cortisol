@@ -44,6 +44,15 @@
         touch-action: none;
       }
 
+      #hand-overlay {
+        position: fixed;
+        inset: 0;
+        width: 100vw;
+        height: 100vh;
+        pointer-events: none;
+        z-index: 12;
+      }
+
       #standalone-bar {
         position: fixed;
         top: 16px;
@@ -130,6 +139,10 @@
         color: var(--accent-ink);
         border-color: var(--accent);
         background: var(--accent);
+      }
+
+      .sensory-btn.is-loading {
+        opacity: 0.72;
       }
 
       .sensory-btn .icon-on {
@@ -300,13 +313,30 @@
   </head>
   <body>
     <canvas id="yeti-canvas"></canvas>
+    <canvas id="hand-overlay" aria-hidden="true"></canvas>
 
     <div id="standalone-bar">
       <span class="standalone-title">Yeti</span>
       <button id="btn-standalone-controls" type="button" class="panel-btn">Controls</button>
     </div>
 
-    <div class="sensory-dock" aria-label="Audio control">
+    <div class="sensory-dock" aria-label="Hand tracking and audio controls">
+      <button
+        id="btn-hands"
+        class="sensory-btn"
+        type="button"
+        aria-pressed="false"
+        aria-label="Toggle webcam hand tracking"
+        title="Webcam Hand Tracking (Off)"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M18 11V6a1.5 1.5 0 0 0-3 0v4" />
+          <path d="M15 10V4.5a1.5 1.5 0 0 0-3 0V10" />
+          <path d="M12 10V5.5a1.5 1.5 0 0 0-3 0V12" />
+          <path d="M9 12V8.5a1.5 1.5 0 0 0-3 0V15a6 6 0 0 0 6 6h2a6 6 0 0 0 6-6v-3a1.5 1.5 0 0 0-3 0" />
+        </svg>
+      </button>
+
       <button
         id="btn-audio"
         class="sensory-btn"
@@ -355,7 +385,7 @@
       </div>
 
       <p class="panel-note">
-        Stroke his fur slowly to calm him into a warm purr. Tap his nose for a playful boop, or rub his chin. Pinch or scroll to zoom.
+        Stroke his fur (or use webcam hands) to calm him. Leave him alone for 15s for a hopeful "ummmm", or 30s for a big mountain howl!
       </p>
     </aside>
 

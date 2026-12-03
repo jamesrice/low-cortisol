@@ -899,7 +899,7 @@ export default function App() {
             title={isYetiScene ? 'Yeti & Bigfoot — Low Cortisol' : 'Rocky — Low Cortisol'}
             src={isYetiScene ? '/yeti/index.html' : '/rocky/index.html'}
             className={`fixed inset-0 w-full h-full border-0 ${isYetiScene ? 'bg-[#0c1118]' : 'bg-[#131110]'}`}
-            allow="autoplay"
+            allow={isYetiScene ? 'camera; autoplay' : 'autoplay'}
           />
           <aside
             aria-label="Scene navigation"

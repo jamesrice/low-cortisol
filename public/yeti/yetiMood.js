@@ -27,12 +27,16 @@ export function createYetiMoodController() {
     idleSeconds: 0,
     /** Active nose-boop reaction timer (seconds remaining) */
     boopTimer: 0,
+    /** Active big growl & howl reaction timer (seconds remaining) */
+    howlTimer: 0,
     /** Active fur shake-off wave timer (seconds remaining) */
     shakeTimer: 0,
-    /** Active attention-seeking cue timer */
-    seekCueTimer: 0,
-    /** Cooldown before next spontaneous attention cue */
-    nextSeekCueIn: 8.5,
+    /** Active 15s direct-at-user attention stare timer */
+    stareTimer: 0,
+    /** Whether the 15s "ummmm" cue has fired during the current idle stretch */
+    fired15sCue: false,
+    /** Next idle threshold (seconds) to trigger a big growl & howl (30s, then 60s, ...) */
+    nextHowlAt: 30.0,
     /** Cooldown before next nurturing sigh/hum */
     nextNurturingCueIn: 6.0,
     /** Derived mood label */
@@ -56,6 +60,10 @@ export function createYetiMoodController() {
     const zoneBonus = zone === 'chin' ? 1.45 : zone === 'crown' || zone === 'cheek' ? 1.2 : 1.0;
 
     state.idleSeconds = 0;
+    state.fired15sCue = false;
+    state.nextHowlAt = 30.0;
+    state.stareTimer = 0;
+    state.howlTimer = Math.min(state.howlTimer, 0.25); // petting quickly soothes a howl!
     state.attentionNeed = clamp01(state.attentionNeed - safeDt * 0.55);
     state.pettingIntensity = clamp01(state.pettingIntensity + safeDt * 3.8);
 
@@ -70,6 +78,9 @@ export function createYetiMoodController() {
   /** Trigger a playful nose boop reaction (surprised cross-eye + head shake + snow puff). */
   function triggerNoseBoop() {
     state.idleSeconds = 0;
+    state.fired15sCue = false;
+    state.nextHowlAt = 30.0;
+    state.stareTimer = 0;
     state.attentionNeed = clamp01(state.attentionNeed - 0.35);
     state.boopTimer = 1.65;
     state.shakeTimer = 1.15;
@@ -77,6 +88,14 @@ export function createYetiMoodController() {
     state.affection = clamp01(state.affection + 0.08);
     state.calm = clamp01(state.calm + 0.04);
     return { event: 'boop' };
+  }
+
+  /** Trigger a big growl & mountain howl manually or after 30s untouched. */
+  function triggerGrowlHowl() {
+    state.howlTimer = 3.2;
+    state.shakeTimer = 1.6;
+    state.stareTimer = 0;
+    return { event: 'howl' };
   }
 
   /** Trigger a manual or spontaneous fur shake-off wave. */
@@ -100,28 +119,39 @@ export function createYetiMoodController() {
     if (state.boopTimer > 0) {
       state.boopTimer = Math.max(0, state.boopTimer - safeDt);
     }
+    if (state.howlTimer > 0) {
+      state.howlTimer = Math.max(0, state.howlTimer - safeDt);
+    }
     if (state.shakeTimer > 0) {
       state.shakeTimer = Math.max(0, state.shakeTimer - safeDt);
     }
-    if (state.seekCueTimer > 0) {
-      state.seekCueTimer = Math.max(0, state.seekCueTimer - safeDt);
+    if (state.stareTimer > 0) {
+      state.stareTimer = Math.max(0, state.stareTimer - safeDt);
     }
 
-    // When left alone for > 5 seconds, he starts wanting attention!
+    // Idle escalation:
+    //  - > 5s  : attentionNeed rises gently
+    //  - 15s   : looks straight at the user with a little "ummmm" purr
+    //  - 30s   : big growl & mountain howl! (repeats every 30s if still untouched)
     if (state.idleSeconds > 5.0) {
       state.attentionNeed = clamp01(state.attentionNeed + safeDt * 0.055);
-      // Calm gently ebbs down toward attentive baseline (0.45) if ignored for a long time
-      if (state.calm > 0.45) {
-        state.calm = Math.max(0.45, state.calm - safeDt * 0.012);
+      if (state.calm > 0.42) {
+        state.calm = Math.max(0.42, state.calm - safeDt * 0.014);
       }
-      state.nextSeekCueIn -= safeDt;
-      if (state.nextSeekCueIn <= 0 && state.boopTimer <= 0) {
-        state.seekCueTimer = 2.8;
-        state.nextSeekCueIn = 8.5 + Math.random() * 4.5;
-        events.push(state.attentionNeed > 0.55 ? 'seek-coo' : 'seek-tilt');
+
+      if (!state.fired15sCue && state.idleSeconds >= 15.0 && state.boopTimer <= 0 && state.howlTimer <= 0) {
+        state.fired15sCue = true;
+        state.stareTimer = 6.0;
+        events.push('seek-ummm');
       }
-    } else {
-      state.nextSeekCueIn = Math.max(state.nextSeekCueIn, 6.5);
+
+      if (state.idleSeconds >= state.nextHowlAt && state.boopTimer <= 0 && state.howlTimer <= 0) {
+        state.nextHowlAt += 30.0;
+        state.howlTimer = 3.2;
+        state.shakeTimer = 1.6;
+        state.stareTimer = 0;
+        events.push('growl-howl');
+      }
     }
 
     // In nurturing mode while being petted or warmly calm, emit occasional contented sighs
@@ -134,11 +164,13 @@ export function createYetiMoodController() {
     }
 
     // Derive primary mood phase
-    if (state.boopTimer > 0) {
+    if (state.howlTimer > 0) {
+      state.phase = 'howling';
+    } else if (state.boopTimer > 0) {
       state.phase = 'booped';
     } else if (state.calm >= 0.7 && state.affection >= 0.52) {
       state.phase = 'nurturing';
-    } else if (state.attentionNeed >= 0.48 && state.pettingIntensity < 0.1) {
+    } else if ((state.attentionNeed >= 0.48 || state.stareTimer > 0) && state.pettingIntensity < 0.1) {
       state.phase = 'seeking';
     } else if (state.calm >= 0.42 || state.pettingIntensity > 0.15) {
       state.phase = 'curious';
@@ -154,35 +186,52 @@ export function createYetiMoodController() {
    */
   function getExpressionTargets() {
     const boopFactor = state.boopTimer > 0 ? Math.sin((state.boopTimer / 1.65) * Math.PI) : 0;
-    const seekingFactor = state.phase === 'seeking' ? Math.min(1, state.attentionNeed) : 0;
+    const howlProgress = state.howlTimer > 0 ? 1 - state.howlTimer / 3.2 : 0;
+    // Growl builds (0..0.25), full mountain howl peaks (0.25..0.75), settles (0.75..1.0)
+    const howlFactor =
+      state.howlTimer > 0 ? Math.sin(Math.min(1, Math.max(0, howlProgress)) * Math.PI) : 0;
+    const stareAtUser = state.stareTimer > 0 || (state.idleSeconds >= 15.0 && state.howlTimer <= 0);
+    const seekingFactor = state.phase === 'seeking' ? Math.min(1, Math.max(state.attentionNeed, stareAtUser ? 0.85 : 0)) : 0;
     const nurtureFactor = Math.max(0, (state.calm - 0.55) / 0.45);
 
     return {
-      // Positive = warm loving/hopeful raised inner brow; negative = guarded knitted furrow
+      // Positive = warm loving/hopeful raised inner brow; negative = guarded knitted furrow / fierce howl
       browInnerLift:
         -0.55 * (1 - state.calm) +
-        0.52 * seekingFactor +
+        0.58 * seekingFactor +
         0.35 * nurtureFactor +
-        0.65 * boopFactor,
-      // Upper eyelid openness: 1 = wide eager, 0.35 = blissful half-lidded nurturing gaze
+        0.65 * boopFactor -
+        0.95 * howlFactor,
+      // Upper eyelid openness: 1 = wide eager, 0.35 = blissful half-lidded, squints fiercely during howl
       eyeOpenness: clamp01(
         0.92 +
-          0.14 * seekingFactor +
+          0.16 * seekingFactor +
           0.18 * boopFactor -
           0.42 * nurtureFactor * (0.45 + 0.55 * state.pettingIntensity) -
-          0.45 * state.scritchBliss
+          0.45 * state.scritchBliss -
+          0.35 * howlFactor
       ),
-      // Pupil size: dilates warmly with affection & curiosity
-      pupilDilation: clamp01(0.38 + 0.46 * state.affection + 0.18 * seekingFactor - 0.18 * boopFactor),
+      // Pupil size: dilates warmly with affection & curiosity, contracts fiercely during howl
+      pupilDilation: clamp01(
+        0.38 + 0.46 * state.affection + 0.22 * seekingFactor - 0.18 * boopFactor - 0.32 * howlFactor
+      ),
       // Soft contented smile curl at mouth corners
-      mouthSmile: clamp01(0.08 + 0.68 * nurtureFactor + 0.35 * state.scritchBliss - 0.25 * boopFactor),
-      // Head tilt angle (curious puppy tilt when seeking attention!)
+      mouthSmile: clamp01(
+        0.08 + 0.68 * nurtureFactor + 0.35 * state.scritchBliss - 0.25 * boopFactor - 0.5 * howlFactor
+      ),
+      // Wide open jaw during big growl & howl!
+      mouthOpen: clamp01(howlFactor * 1.15),
+      // Head tilt angle (curious puppy tilt when looking straight at user for attention!)
       headTiltTarget:
-        seekingFactor * 0.22 +
-        (state.seekCueTimer > 0 ? 0.12 : 0) -
-        state.scritchBliss * 0.08,
-      // Forward lean toward viewer when seeking attention or leaning into nurturing pets
-      leanForward: 0.14 * seekingFactor + 0.12 * state.pettingIntensity + 0.06 * nurtureFactor,
+        seekingFactor * 0.20 +
+        (state.stareTimer > 0 ? 0.08 : 0) -
+        state.scritchBliss * 0.08 -
+        howlFactor * 0.05,
+      // Forward lean toward viewer when seeking attention; tips head back during howl
+      leanForward: 0.16 * seekingFactor + 0.12 * state.pettingIntensity + 0.06 * nurtureFactor - 0.08 * howlFactor,
+      // Force direct eye contact straight at the user after 15s of no touching!
+      stareAtUser,
+      howlFactor,
       // Cross-eyed focus factor during nose boop
       crossEye: boopFactor,
       boopFactor,
@@ -195,6 +244,7 @@ export function createYetiMoodController() {
     state,
     registerPet,
     triggerNoseBoop,
+    triggerGrowlHowl,
     triggerShakeOff,
     update,
     getExpressionTargets,

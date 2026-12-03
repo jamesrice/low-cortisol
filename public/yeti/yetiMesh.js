@@ -786,7 +786,7 @@ export function createYetiRig() {
     noseGroup.add(nostril);
   }
 
-  // Expressive sculpted lower lip / gentle mouth arc
+  // Expressive sculpted lower lip / gentle mouth arc + open-mouth howl cavity & canines
   const mouthGroup = new THREE.Group();
   mouthGroup.position.set(0, -0.44, 0.88);
   headGroup.add(mouthGroup);
@@ -797,6 +797,31 @@ export function createYetiRig() {
   mouthArc.rotation.z = Math.PI * 1.075;
   mouthArc.scale.set(1.15, 0.32, 0.65);
   mouthGroup.add(mouthArc);
+
+  // Dark inner mouth cavity + subtle ivory fangs that reveal when he opens wide to growl & howl!
+  const howlMouthGroup = new THREE.Group();
+  howlMouthGroup.position.set(0, -0.02, 0.02);
+  howlMouthGroup.scale.set(1, 0.001, 1);
+  howlMouthGroup.visible = false;
+  mouthGroup.add(howlMouthGroup);
+
+  const cavityMat = new THREE.MeshStandardMaterial({ color: 0x160a0c, roughness: 0.9 });
+  const cavityMesh = new THREE.Mesh(new THREE.SphereGeometry(0.16, 20, 16), cavityMat);
+  cavityMesh.scale.set(1.28, 1.05, 0.45);
+  howlMouthGroup.add(cavityMesh);
+
+  const fangMat = new THREE.MeshStandardMaterial({ color: 0xeae1cf, roughness: 0.35 });
+  const fangGeo = new THREE.ConeGeometry(0.026, 0.09, 8);
+  for (const side of [-1, 1]) {
+    const upperFang = new THREE.Mesh(fangGeo, fangMat);
+    upperFang.position.set(side * 0.095, 0.075, 0.045);
+    upperFang.rotation.x = Math.PI;
+    howlMouthGroup.add(upperFang);
+
+    const lowerFang = new THREE.Mesh(fangGeo, fangMat);
+    lowerFang.position.set(side * 0.085, -0.075, 0.045);
+    howlMouthGroup.add(lowerFang);
+  }
 
   // --- CINEMA-GRADE EXPRESSIVE EYES (Multi-layer Iris + Dynamic Pupil + Wet Cornea + Lids + Brows) ---
   const eyes = [];
@@ -1037,6 +1062,7 @@ export function createYetiRig() {
     pupilDilation,
     browInnerLift,
     mouthSmile,
+    mouthOpen = 0,
     breathPhase,
     headPitch,
     headYaw,
@@ -1079,9 +1105,17 @@ export function createYetiRig() {
       eye.browGroup.rotation.z = -eye.side * browInnerLift * 0.24;
     }
 
-    // Mouth gentle smile curl
+    // Mouth gentle smile curl + wide open jaw/fangs during growl & howl
     mouthArc.scale.y = 0.22 + mouthSmile * 0.36;
     mouthArc.rotation.z = Math.PI * (1.075 + (mouthSmile - 0.3) * 0.06);
+    if (mouthOpen > 0.02) {
+      howlMouthGroup.visible = true;
+      howlMouthGroup.scale.set(1 + mouthOpen * 0.14, Math.max(0.05, mouthOpen * 1.12), 1);
+      mouthArc.visible = mouthOpen < 0.35;
+    } else {
+      howlMouthGroup.visible = false;
+      mouthArc.visible = true;
+    }
   }
 
   return {

@@ -2,8 +2,11 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.172.0/build/three.m
 import { createYetiMoodController } from './yetiMood.js';
 import { createYetiAudio } from './yetiAudio.js';
 import { createYetiRig } from './yetiMesh.js';
+import { createYetiHandTracker } from './yetiHands.js';
 
 const canvas = document.getElementById('yeti-canvas');
+const handOverlay = document.getElementById('hand-overlay');
+const btnHands = document.getElementById('btn-hands');
 const btnAudio = document.getElementById('btn-audio');
 const controlsPanel = document.getElementById('controls-panel');
 const btnStandaloneControls = document.getElementById('btn-standalone-controls');
@@ -38,6 +41,18 @@ function syncAudioButton(on) {
   btnAudio.classList.toggle('is-active', on);
   btnAudio.setAttribute('aria-pressed', on ? 'true' : 'false');
   btnAudio.title = on ? 'Yeti Audio (On)' : 'Yeti Audio (Muted)';
+}
+
+function syncHandsButton(active, loading = false) {
+  if (!btnHands) return;
+  btnHands.classList.toggle('is-active', active);
+  btnHands.classList.toggle('is-loading', loading);
+  btnHands.setAttribute('aria-pressed', active ? 'true' : 'false');
+  btnHands.title = loading
+    ? 'Starting Webcam Hand Tracking…'
+    : active
+      ? 'Webcam Hand Tracking (On)'
+      : 'Webcam Hand Tracking (Off)';
 }
 
 // --- Renderer & Atmospheric Mountain/Forest Scene ---
@@ -136,6 +151,28 @@ scene.add(yeti.root);
 
 const mood = createYetiMoodController();
 const audio = createYetiAudio();
+const hands = createYetiHandTracker(handOverlay);
+
+if (btnHands) {
+  btnHands.addEventListener('click', async () => {
+    if (hands.active) {
+      hands.stop();
+      syncHandsButton(false, false);
+      showPhrase('Hand tracking off', 1.8);
+      return;
+    }
+    syncHandsButton(false, true);
+    showPhrase('Starting webcam hand tracking…', 2.4);
+    try {
+      await hands.start();
+      syncHandsButton(true, false);
+      showPhrase('Wave or stroke in the air to pet him!', 3.2);
+    } catch {
+      syncHandsButton(false, false);
+      showPhrase('Camera permission denied or unavailable', 2.8);
+    }
+  });
+}
 
 let targetCoatMix = 0; // 0 = Alpine Yeti, 1 = Pacific Bigfoot
 let currentCoatMix = 0;
@@ -383,6 +420,10 @@ window.addEventListener('message', (ev) => {
     if (ev.data.type === 'lc:toggle-controls') {
       setControlsOpen(!controlsOpen);
     } else if (ev.data.type === 'lc:stop-sensors') {
+      if (hands.active) {
+        hands.stop();
+        syncHandsButton(false, false);
+      }
       if (audio.enabled) {
         void audio.toggle().then((on) => syncAudioButton(on));
       }
@@ -409,12 +450,14 @@ let smoothBrow = -0.35;
 let smoothEyeOpen = 0.9;
 let smoothPupil = 0.45;
 let smoothSmile = 0.1;
+let smoothMouthOpen = 0;
 let lastMoodText = '';
 
 const yetiRimCol = new THREE.Color(0x7cc8ff);
 const bigfootRimCol = new THREE.Color(0xffbd6b);
 const yetiMoteCol = new THREE.Color(0xdcf0ff);
 const bigfootMoteCol = new THREE.Color(0xffdfa8);
+const handRayNDC = new THREE.Vector2();
 
 const PHASE_LABELS = {
   wary: 'Guarded · pet slowly',
@@ -422,6 +465,7 @@ const PHASE_LABELS = {
   seeking: 'Wants attention',
   nurturing: 'Calm & nurturing',
   booped: 'Playful!',
+  howling: 'Growl & Howl!',
 };
 
 function animate(now) {
@@ -435,6 +479,36 @@ function animate(now) {
     if (phraseTimer <= 0 && phrasePill) phrasePill.classList.remove('visible');
   }
 
+  // Webcam hand tracking -> mid-air petting, gaze tracking & nose boops!
+  if (hands.active) {
+    const trackedHands = hands.update(dt, window.innerWidth, window.innerHeight);
+    if (trackedHands.length > 0) {
+      // Guide Yeti's expressive cinema eyes toward the first visible hand
+      gazeTarget.set(trackedHands[0].ndcX, trackedHands[0].ndcY);
+      for (const h of trackedHands) {
+        handRayNDC.set(h.ndcX, h.ndcY);
+        raycaster.setFromCamera(handRayNDC, camera);
+        const hits = raycaster.intersectObjects(yeti.clickableMeshes, false);
+        if (hits.length > 0) {
+          const hit = hits[0];
+          const zone = classifyZone(hit);
+          if (h.pinchJustStarted && zone === 'nose') {
+            mood.triggerNoseBoop();
+            audio.playNoseBoopHuff();
+            burstSnowMotes(hit.point, 1.3);
+            showPhrase('*Huff!* Air nose boop!', 2.4);
+          } else {
+            const speed = Math.hypot(h.vx, h.vy) / 380;
+            if (speed > 0.04 || h.isPinched) {
+              yeti.paintPetStroke(hit.point, h.vx * 0.0022, -h.vy * 0.0022, 7.2);
+              mood.registerPet(Math.max(0.45, speed), zone === 'nose' ? 'brow' : zone, dt);
+            }
+          }
+        }
+      }
+    }
+  }
+
   // Optional auto chin-scritch action from Controls panel
   if (autoScritchTimer > 0) {
     autoScritchTimer = Math.max(0, autoScritchTimer - dt);
@@ -446,11 +520,13 @@ function animate(now) {
   // Advance emotional state machine & handle spontaneous events
   const events = mood.update(dt);
   for (const ev of events) {
-    if (ev === 'seek-coo') {
-      audio.playAttentionCoo();
-      showPhrase('He tilts his head, hoping for pets…', 3.0);
-    } else if (ev === 'seek-tilt') {
-      showPhrase('He leans in closer for attention…', 2.6);
+    if (ev === 'seek-ummm') {
+      audio.playAttentionUmmm();
+      showPhrase('"Ummmm…?" He looks right at you for pets.', 3.8);
+    } else if (ev === 'growl-howl') {
+      audio.playGrowlHowl();
+      burstSnowMotes(new THREE.Vector3(0, 0.22, 0.85), 1.85);
+      showPhrase('*GRRR-AWOOOOO!* He misses your attention!', 3.6);
     } else if (ev === 'nurturing-sigh') {
       audio.playNurturingSigh();
       if (mood.state.pettingIntensity > 0.1) {
@@ -496,25 +572,32 @@ function animate(now) {
   }
 
   // Cinema expression smoothing + subtle micro-saccades
+  // After 15s of no touching, stare straight at the user (0, 0) looking for attention!
   const expr = mood.getExpressionTargets();
   const saccadeX = Math.sin(clockTime * 0.7) * 0.03 + Math.sin(clockTime * 3.1) * 0.015;
   const saccadeY = Math.cos(clockTime * 0.55) * 0.025;
-  currentGaze.x += (gazeTarget.x + saccadeX - currentGaze.x) * Math.min(1, dt * 6.5);
-  currentGaze.y += (gazeTarget.y + saccadeY - currentGaze.y) * Math.min(1, dt * 6.5);
+  const targetLookX = expr.stareAtUser ? 0 : gazeTarget.x;
+  const targetLookY = expr.stareAtUser ? 0.04 : gazeTarget.y;
+  currentGaze.x += (targetLookX + saccadeX - currentGaze.x) * Math.min(1, dt * 6.5);
+  currentGaze.y += (targetLookY + saccadeY - currentGaze.y) * Math.min(1, dt * 6.5);
 
   const desiredYaw = currentGaze.x * 0.22;
   const desiredPitch =
-    -currentGaze.y * 0.14 - expr.boopFactor * 0.12 + mood.state.scritchBliss * 0.14;
+    -currentGaze.y * 0.14 -
+    expr.boopFactor * 0.12 +
+    mood.state.scritchBliss * 0.14 -
+    expr.howlFactor * 0.36; // throws head back to howl!
   const desiredTilt = expr.headTiltTarget + Math.sin(clockTime * 0.65) * 0.025;
 
   smoothHeadYaw += (desiredYaw - smoothHeadYaw) * Math.min(1, dt * 3.5);
-  smoothHeadPitch += (desiredPitch - smoothHeadPitch) * Math.min(1, dt * 3.5);
+  smoothHeadPitch += (desiredPitch - smoothHeadPitch) * Math.min(1, dt * 3.8);
   smoothHeadTilt += (desiredTilt - smoothHeadTilt) * Math.min(1, dt * 2.8);
   smoothLeanZ += (expr.leanForward - smoothLeanZ) * Math.min(1, dt * 2.6);
-  smoothBrow += (expr.browInnerLift - smoothBrow) * Math.min(1, dt * 4.0);
+  smoothBrow += (expr.browInnerLift - smoothBrow) * Math.min(1, dt * 4.5);
   smoothEyeOpen += (expr.eyeOpenness - smoothEyeOpen) * Math.min(1, dt * 4.5);
   smoothPupil += (expr.pupilDilation - smoothPupil) * Math.min(1, dt * 3.0);
   smoothSmile += (expr.mouthSmile - smoothSmile) * Math.min(1, dt * 3.5);
+  smoothMouthOpen += (expr.mouthOpen - smoothMouthOpen) * Math.min(1, dt * 7.5);
 
   const shakeAmp = mood.state.shakeTimer > 0 ? Math.min(1, mood.state.shakeTimer / 0.5) : 0;
   const shakeWave = shakeAmp * Math.sin(clockTime * 34.0);
@@ -537,6 +620,7 @@ function animate(now) {
     pupilDilation: smoothPupil,
     browInnerLift: smoothBrow,
     mouthSmile: smoothSmile,
+    mouthOpen: smoothMouthOpen,
     breathPhase,
     headPitch: smoothHeadPitch,
     headYaw: smoothHeadYaw,
