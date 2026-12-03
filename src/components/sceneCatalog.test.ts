@@ -8,11 +8,12 @@ import {
   resolveSceneFromQuery,
 } from './sceneCatalog';
 
-test('LOW_CORTISOL_SCENES puts Moss & Pappus first and includes all five scenes', () => {
+test('LOW_CORTISOL_SCENES puts Moss & Pappus first and includes all six scenes', () => {
   const ids = LOW_CORTISOL_SCENES.map((s) => s.id);
-  assert.deepEqual(ids, ['moss', 'snow', 'dog', 'film', 'arc']);
+  assert.deepEqual(ids, ['moss', 'snow', 'dog', 'film', 'arc', 'rocky']);
   assert.equal(getSceneById('moss').name, 'Moss & Pappus');
   assert.equal(getSceneById('arc').name, 'Arc String');
+  assert.equal(getSceneById('rocky').name, 'Rocky');
 });
 
 test('getNextSceneIndex wraps cleanly in both directions for keyboard listbox navigation', () => {
@@ -28,6 +29,8 @@ test('resolveSceneFromQuery maps URL aliases cleanly and defaults to moss', () =
   assert.equal(resolveSceneFromQuery('film-bloom'), 'film');
   assert.equal(resolveSceneFromQuery('arc'), 'arc');
   assert.equal(resolveSceneFromQuery('arc-string'), 'arc');
+  assert.equal(resolveSceneFromQuery('rocky'), 'rocky');
+  assert.equal(resolveSceneFromQuery('eridian'), 'rocky');
   assert.equal(resolveSceneFromQuery(null), 'moss');
 });
 

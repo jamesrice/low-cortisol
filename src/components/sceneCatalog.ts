@@ -1,6 +1,6 @@
-export type LowCortisolSceneId = 'arc' | 'moss' | 'snow' | 'dog' | 'film';
+export type LowCortisolSceneId = 'arc' | 'moss' | 'snow' | 'dog' | 'film' | 'rocky';
 
-export type MotionTrackerStrategy = 'arc-custom' | 'engine-default';
+export type MotionTrackerStrategy = 'arc-custom' | 'engine-default' | 'pointer-only';
 
 export interface SceneDescriptor {
   id: LowCortisolSceneId;
@@ -45,6 +45,12 @@ export const LOW_CORTISOL_SCENES: ReadonlyArray<SceneDescriptor> = [
     subtitle: 'Electric spring-mass plasma lines',
     motionTracker: 'arc-custom',
   },
+  {
+    id: 'rocky',
+    name: 'Rocky',
+    subtitle: '5-digit Eridian companion with 3-leg stability',
+    motionTracker: 'pointer-only',
+  },
 ];
 
 export function getSceneById(id: LowCortisolSceneId): SceneDescriptor {
@@ -61,6 +67,7 @@ export function resolveSceneFromQuery(param: string | null | undefined): LowCort
   if (normalized === 'snow' || normalized === 'snow-and-light' || normalized === 'light') return 'snow';
   if (normalized === 'dog' || normalized === 'fur' || normalized === 'dog-fur' || normalized === 'petting') return 'dog';
   if (normalized === 'film' || normalized === 'film-bloom' || normalized === 'bloom' || normalized === 'lake') return 'film';
+  if (normalized === 'rocky' || normalized === 'eridian' || normalized === 'hail-mary') return 'rocky';
   return 'moss';
 }
 

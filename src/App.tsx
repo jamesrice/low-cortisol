@@ -84,7 +84,9 @@ export default function App() {
     resolveSceneFromQuery(new URLSearchParams(window.location.search).get('demo'))
   );
   const initialRemoteDemoRef = useRef<string | null>(
-    activeScene === 'arc' ? null : (getSceneById(activeScene).liveDemoParam ?? 'moss')
+    activeScene === 'arc' || activeScene === 'rocky'
+      ? null
+      : (getSceneById(activeScene).liveDemoParam ?? 'moss')
   );
   const [mode, setMode] = useState<InteractionMode>('strum');
   const [controlsOpen, setControlsOpen] = useState<boolean>(false);
@@ -135,8 +137,8 @@ export default function App() {
   const handleSelectScene = useCallback(
     (next: LowCortisolSceneId) => {
       activeSceneRef.current = next;
-      if (next === 'arc') {
-        // Explicitly stop any active webcam / mic / audio streams inside the outgoing WebGPU iframe before unmount
+      if (next === 'arc' || next === 'rocky') {
+        // Explicitly stop any active webcam / mic / audio streams inside the outgoing iframe before unmount
         remoteIframeRef.current?.contentWindow?.postMessage(
           { type: 'lc:stop-sensors' },
           window.location.origin
@@ -201,7 +203,7 @@ export default function App() {
     body.classList.remove('theme-violet', 'theme-cyan', 'theme-amber', 'theme-spectrum');
     if (activeScene === 'snow') {
       body.classList.add('theme-cyan');
-    } else if (activeScene === 'dog') {
+    } else if (activeScene === 'dog' || activeScene === 'rocky') {
       body.classList.add('theme-amber');
     } else if (activeScene === 'film') {
       body.classList.add('theme-spectrum');
@@ -829,6 +831,7 @@ export default function App() {
 
   const currentSceneMeta = getSceneById(activeScene);
   const isArcScene = activeScene === 'arc';
+  const isRockyScene = activeScene === 'rocky';
 
   return (
     <main
@@ -887,6 +890,29 @@ export default function App() {
           toastMessage={toastMessage}
           stats={stats}
         />
+      ) : isRockyScene ? (
+        <>
+          <iframe
+            ref={remoteIframeRef}
+            key="low-cortisol-rocky"
+            title="Rocky — Low Cortisol"
+            src="/rocky/index.html"
+            className="fixed inset-0 w-full h-full border-0 bg-[#131110]"
+            allow="autoplay"
+          />
+          <aside
+            aria-label="Scene navigation"
+            className="fixed top-4 left-4 z-30 flex flex-col items-start gap-2 max-w-[calc(100vw-32px)] pointer-events-none"
+          >
+            <div className="lc-glass pointer-events-auto flex items-center gap-1 p-1 rounded-xl overflow-visible">
+              <ScenePicker
+                activeScene={activeScene}
+                onSelectScene={handleSelectScene}
+                align="left"
+              />
+            </div>
+          </aside>
+        </>
       ) : (
         <>
           <iframe
