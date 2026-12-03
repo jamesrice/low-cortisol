@@ -7,12 +7,14 @@
     <style>
       :root {
         --bg: #131110;
-        --glass: rgba(24, 21, 19, 0.72);
-        --glass-border: rgba(212, 168, 124, 0.18);
-        --text: #f2ebe3;
-        --muted: rgba(242, 235, 227, 0.62);
-        --accent: #5cb397;
-        --warm: #c98a55;
+        --glass: rgba(22, 17, 13, 0.76);
+        --glass-border: rgba(242, 206, 162, 0.18);
+        --text: rgba(248, 238, 224, 0.94);
+        --muted: rgba(214, 194, 172, 0.68);
+        --accent: #f2b974;
+        --accent-soft: rgba(242, 185, 116, 0.2);
+        --accent-border: rgba(242, 185, 116, 0.48);
+        --verdigris: #5cb397;
       }
 
       * {
@@ -41,68 +43,89 @@
         touch-action: none;
       }
 
-      .hud-top {
+      /* Standalone top-left toggle (hidden when embedded in Low Cortisol) */
+      #standalone-bar {
         position: fixed;
-        top: 20px;
-        left: 24px;
-        right: 24px;
+        top: 16px;
+        left: 16px;
+        z-index: 20;
         display: flex;
-        align-items: flex-start;
-        justify-content: space-between;
-        gap: 16px;
-        pointer-events: none;
-        z-index: 10;
+        align-items: center;
+        gap: 6px;
+        padding: 4px;
+        border-radius: 12px;
+        background: var(--glass);
+        border: 1px solid var(--glass-border);
+        backdrop-filter: blur(16px);
+        -webkit-backdrop-filter: blur(16px);
       }
 
-      .title-block {
-        display: flex;
-        flex-direction: column;
-        gap: 4px;
+      body.embedded #standalone-bar {
+        display: none;
       }
 
-      body.embedded .title-block {
-        visibility: hidden;
-      }
-
-      .title-block h1 {
-        margin: 0;
-        font-size: 16px;
+      .standalone-title {
+        padding: 0 8px;
+        font-size: 13px;
         font-weight: 600;
-        letter-spacing: 0.04em;
-        text-transform: uppercase;
         color: var(--text);
       }
 
-      .title-block p {
-        margin: 0;
-        font-size: 13px;
-        color: var(--muted);
+      /* Collapsible Upper-Left Controls Panel (matches Low Cortisol panels) */
+      #controls-panel {
+        position: fixed;
+        top: 64px;
+        left: 16px;
+        width: min(272px, calc(100vw - 32px));
+        max-height: calc(100vh - 84px);
+        overflow-y: auto;
+        z-index: 18;
+        padding: 14px;
+        border-radius: 14px;
+        background: var(--glass);
+        border: 1px solid var(--glass-border);
+        backdrop-filter: blur(18px);
+        -webkit-backdrop-filter: blur(18px);
+        box-shadow: 0 12px 32px rgba(0, 0, 0, 0.42);
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        opacity: 0;
+        transform: translateY(-6px);
+        pointer-events: none;
+        transition: opacity 160ms ease, transform 160ms ease;
       }
 
-      .status-group {
-        display: flex;
-        align-items: center;
-        gap: 10px;
+      #controls-panel.open {
+        opacity: 1;
+        transform: translateY(0);
         pointer-events: auto;
       }
 
-      .pill {
-        padding: 7px 12px;
-        border-radius: 999px;
-        background: var(--glass);
-        border: 1px solid var(--glass-border);
-        backdrop-filter: blur(14px);
-        -webkit-backdrop-filter: blur(14px);
+      .panel-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        padding-bottom: 10px;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      }
+
+      .panel-heading {
         font-size: 12px;
-        font-weight: 500;
-        color: var(--text);
-        letter-spacing: 0.01em;
+        font-weight: 600;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        color: var(--muted);
       }
 
       #stability-badge {
         display: inline-flex;
         align-items: center;
-        gap: 7px;
+        gap: 6px;
+        font-size: 12px;
+        font-weight: 500;
+        color: var(--text);
       }
 
       #stability-badge::before {
@@ -110,24 +133,141 @@
         width: 7px;
         height: 7px;
         border-radius: 50%;
-        background: var(--accent);
+        background: var(--verdigris);
       }
 
       #stability-badge[data-low='true']::before {
-        background: var(--warm);
+        background: var(--accent);
+      }
+
+      .section-label {
+        font-size: 12px;
+        font-weight: 500;
+        color: var(--muted);
+        margin-bottom: 6px;
+      }
+
+      #digit-bar {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+
+      button {
+        appearance: none;
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        background: rgba(255, 255, 255, 0.04);
+        color: var(--text);
+        border-radius: 9px;
+        padding: 7px 11px;
+        font-size: 13px;
+        font-weight: 500;
+        cursor: pointer;
+        transition: background 140ms ease, border-color 140ms ease, transform 110ms ease;
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        text-align: left;
+      }
+
+      button:hover {
+        background: rgba(255, 255, 255, 0.09);
+        border-color: var(--accent-border);
+      }
+
+      button:active {
+        transform: scale(0.98);
+      }
+
+      .digit-btn {
+        width: 100%;
+        justify-content: flex-start;
+      }
+
+      .digit-dot {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: rgba(248, 238, 224, 0.3);
+        flex-shrink: 0;
+        transition: background 160ms ease;
+      }
+
+      .digit-btn.hovered {
+        border-color: var(--accent-border);
+      }
+
+      .digit-btn.active {
+        background: var(--accent-soft);
+        border-color: var(--accent-border);
+        color: var(--text);
+      }
+
+      .digit-btn.active .digit-dot {
+        background: var(--accent);
+      }
+
+      .digit-btn.queued {
+        border-color: rgba(92, 179, 151, 0.6);
+        background: rgba(92, 179, 151, 0.14);
+      }
+
+      .digit-btn.queued .digit-dot {
+        background: var(--verdigris);
+      }
+
+      .action-row {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 6px;
+      }
+
+      .action-btn {
+        justify-content: center;
+      }
+
+      .action-btn.full {
+        width: 100%;
+      }
+
+      .action-btn.active {
+        background: var(--accent-soft);
+        border-color: var(--accent-border);
+        color: var(--accent);
+      }
+
+      .panel-note {
+        margin: 0;
+        font-size: 12px;
+        line-height: 1.45;
+        color: var(--muted);
+        padding-top: 8px;
+        border-top: 1px solid rgba(255, 255, 255, 0.08);
+      }
+
+      /* Subtle floating feedback pills */
+      .pill {
+        padding: 7px 13px;
+        border-radius: 999px;
+        background: var(--glass);
+        border: 1px solid var(--glass-border);
+        backdrop-filter: blur(14px);
+        -webkit-backdrop-filter: blur(14px);
+        font-size: 12.5px;
+        font-weight: 500;
+        color: var(--text);
       }
 
       #phrase-pill {
         position: fixed;
-        top: 74px;
+        top: 18px;
         left: 50%;
         transform: translateX(-50%) translateY(-6px);
         opacity: 0;
         transition: opacity 220ms ease, transform 220ms ease;
         pointer-events: none;
-        z-index: 10;
-        border-color: rgba(92, 179, 151, 0.35);
-        color: #dff5ed;
+        z-index: 15;
+        border-color: var(--accent-border);
       }
 
       #phrase-pill.visible {
@@ -137,152 +277,54 @@
 
       #hover-tip {
         position: fixed;
-        bottom: 112px;
+        bottom: 22px;
         left: 50%;
         transform: translateX(-50%);
         opacity: 0;
         transition: opacity 160ms ease;
         pointer-events: none;
-        z-index: 10;
-        font-size: 12px;
+        z-index: 15;
         color: var(--muted);
       }
 
       #hover-tip.visible {
         opacity: 1;
       }
-
-      .hud-bottom {
-        position: fixed;
-        bottom: 22px;
-        left: 50%;
-        transform: translateX(-50%);
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        gap: 10px;
-        width: min(94vw, 760px);
-        pointer-events: none;
-        z-index: 10;
-      }
-
-      .dock {
-        display: flex;
-        flex-wrap: wrap;
-        justify-content: center;
-        gap: 8px;
-        padding: 8px 10px;
-        border-radius: 16px;
-        background: var(--glass);
-        border: 1px solid var(--glass-border);
-        backdrop-filter: blur(16px);
-        -webkit-backdrop-filter: blur(16px);
-        pointer-events: auto;
-      }
-
-      button {
-        appearance: none;
-        border: 1px solid rgba(255, 255, 255, 0.1);
-        background: rgba(255, 255, 255, 0.04);
-        color: var(--text);
-        border-radius: 10px;
-        padding: 7px 12px;
-        font-size: 12.5px;
-        font-weight: 500;
-        cursor: pointer;
-        transition: background 150ms ease, border-color 150ms ease, transform 120ms ease;
-        display: inline-flex;
-        align-items: center;
-        gap: 7px;
-      }
-
-      button:hover {
-        background: rgba(255, 255, 255, 0.1);
-        border-color: rgba(212, 168, 124, 0.35);
-      }
-
-      button:active {
-        transform: scale(0.97);
-      }
-
-      .digit-dot {
-        width: 7px;
-        height: 7px;
-        border-radius: 50%;
-        background: rgba(242, 235, 227, 0.35);
-        transition: background 180ms ease, box-shadow 180ms ease;
-      }
-
-      .digit-btn.hovered {
-        border-color: rgba(201, 138, 85, 0.6);
-      }
-
-      .digit-btn.active {
-        background: rgba(92, 179, 151, 0.2);
-        border-color: rgba(92, 179, 151, 0.65);
-        color: #e6fff6;
-      }
-
-      .digit-btn.active .digit-dot {
-        background: var(--accent);
-      }
-
-      .digit-btn.queued {
-        border-color: rgba(201, 138, 85, 0.65);
-        background: rgba(201, 138, 85, 0.14);
-      }
-
-      .digit-btn.queued .digit-dot {
-        background: var(--warm);
-      }
-
-      .divider {
-        width: 1px;
-        align-self: stretch;
-        background: rgba(255, 255, 255, 0.1);
-        margin: 2px 2px;
-      }
-
-      .action-btn.active {
-        background: rgba(92, 179, 151, 0.18);
-        border-color: rgba(92, 179, 151, 0.55);
-      }
-
-      .hint {
-        font-size: 12.5px;
-        color: var(--muted);
-        text-align: center;
-      }
     </style>
   </head>
   <body>
     <canvas id="rocky-canvas"></canvas>
 
-    <div class="hud-top">
-      <div class="title-block">
-        <h1>Rocky · Prototype</h1>
-        <p>Click any limb (or keys 1–5) · Drag to orbit · 3 legs always grounded</p>
-      </div>
-      <div class="status-group">
-        <div id="stability-badge" class="pill">5/5 grounded · min 3</div>
-        <button id="btn-audio" type="button" class="pill action-btn">Eridian Audio: Off</button>
-      </div>
+    <div id="standalone-bar">
+      <span class="standalone-title">Rocky</span>
+      <button id="btn-standalone-controls" type="button" class="action-btn">Controls</button>
     </div>
 
-    <div id="phrase-pill" class="pill">Amaze! Hello!</div>
-    <div id="hover-tip" class="pill"></div>
+    <aside id="controls-panel" aria-label="Rocky controls">
+      <div class="panel-header">
+        <span class="panel-heading">Stance</span>
+        <span id="stability-badge">5/5 grounded · min 3</span>
+      </div>
 
-    <div class="hud-bottom">
-      <div class="dock">
-        <div id="digit-bar" style="display: flex; flex-wrap: wrap; gap: 6px; justify-content: center;"></div>
-        <div class="divider"></div>
+      <div>
+        <div class="section-label">Digits (click limbs or keys 1–5)</div>
+        <div id="digit-bar"></div>
+      </div>
+
+      <div class="action-row">
         <button id="btn-resituate" type="button" class="action-btn">Resituate</button>
         <button id="btn-lower" type="button" class="action-btn">Lower All</button>
       </div>
-      <div class="hint">
-        Try activating 2 digits together (e.g. Wave + Point), then click a 3rd to watch Rocky plant one first.
-      </div>
-    </div>
+
+      <button id="btn-audio" type="button" class="action-btn full">Eridian Audio: Off</button>
+
+      <p class="panel-note">
+        At least 3 legs always stay grounded. Drag anywhere to orbit; scroll to zoom.
+      </p>
+    </aside>
+
+    <div id="phrase-pill" class="pill">Amaze! Hello!</div>
+    <div id="hover-tip" class="pill"></div>
 
     <script type="module" src="./main.js"></script>
   </body>

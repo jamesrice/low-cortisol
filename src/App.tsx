@@ -910,6 +910,20 @@ export default function App() {
                 onSelectScene={handleSelectScene}
                 align="left"
               />
+              <div className="w-px h-4 bg-[var(--glass-border)] mx-0.5 shrink-0" aria-hidden="true" />
+              <button
+                type="button"
+                onClick={handleToggleRemoteControls}
+                aria-expanded={remoteControlsOpen}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  remoteControlsOpen
+                    ? 'bg-[var(--accent-soft)] text-[var(--accent)] font-semibold'
+                    : 'text-[var(--muted)] hover:text-[var(--text)] hover:bg-white/5'
+                }`}
+              >
+                <SlidersHorizontal className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Controls</span>
+              </button>
             </div>
           </aside>
         </>

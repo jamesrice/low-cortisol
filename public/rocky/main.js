@@ -26,6 +26,30 @@ const digitBar = document.getElementById('digit-bar');
 const btnResituate = document.getElementById('btn-resituate');
 const btnLower = document.getElementById('btn-lower');
 const btnAudio = document.getElementById('btn-audio');
+const controlsPanel = document.getElementById('controls-panel');
+const btnStandaloneControls = document.getElementById('btn-standalone-controls');
+
+let controlsOpen = false;
+
+function setControlsOpen(next) {
+  controlsOpen = Boolean(next);
+  if (controlsPanel) {
+    controlsPanel.classList.toggle('open', controlsOpen);
+  }
+  if (btnStandaloneControls) {
+    btnStandaloneControls.classList.toggle('active', controlsOpen);
+  }
+  if (window.self !== window.top) {
+    window.parent.postMessage(
+      { type: 'lc:controls-state', open: controlsOpen },
+      window.location.origin
+    );
+  }
+}
+
+if (btnStandaloneControls) {
+  btnStandaloneControls.addEventListener('click', () => setControlsOpen(!controlsOpen));
+}
 
 if (window.self !== window.top) {
   document.body.classList.add('embedded');
@@ -417,14 +441,18 @@ window.addEventListener('keydown', (e) => {
 
 window.addEventListener('message', (ev) => {
   if (ev.origin !== window.location.origin) return;
-  if (ev.data && typeof ev.data === 'object' && ev.data.type === 'lc:stop-sensors') {
-    if (audio.enabled) {
-      void audio.toggle().then((on) => {
-        if (btnAudio) {
-          btnAudio.classList.toggle('active', on);
-          btnAudio.textContent = on ? 'Eridian Audio: On' : 'Eridian Audio: Off';
-        }
-      });
+  if (ev.data && typeof ev.data === 'object') {
+    if (ev.data.type === 'lc:toggle-controls') {
+      setControlsOpen(!controlsOpen);
+    } else if (ev.data.type === 'lc:stop-sensors') {
+      if (audio.enabled) {
+        void audio.toggle().then((on) => {
+          if (btnAudio) {
+            btnAudio.classList.toggle('active', on);
+            btnAudio.textContent = on ? 'Eridian Audio: On' : 'Eridian Audio: Off';
+          }
+        });
+      }
     }
   }
 });
