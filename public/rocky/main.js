@@ -352,20 +352,53 @@ function updatePointerFromEvent(e) {
   raycaster.ray.intersectPlane(pointerPlane, pointerWorld3D);
 }
 
+const activePointers = new Map();
+let wasPinching = false;
+let pinchStartDist = 0;
+let pinchStartCamDist = camDistance;
+
+function getPinchDistance() {
+  const pts = Array.from(activePointers.values());
+  if (pts.length < 2) return 0;
+  return Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+}
+
 canvas.addEventListener('pointerdown', (e) => {
-  isDragging = true;
-  dragMoved = false;
-  pointerDownX = e.clientX;
-  pointerDownY = e.clientY;
-  lastPointerX = e.clientX;
-  lastPointerY = e.clientY;
+  activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (activePointers.size === 1) {
+    isDragging = true;
+    dragMoved = false;
+    wasPinching = false;
+    pointerDownX = e.clientX;
+    pointerDownY = e.clientY;
+    lastPointerX = e.clientX;
+    lastPointerY = e.clientY;
+  } else if (activePointers.size === 2) {
+    wasPinching = true;
+    dragMoved = true;
+    pinchStartDist = Math.max(20, getPinchDistance());
+    pinchStartCamDist = targetDistance;
+  }
   updatePointerFromEvent(e);
 });
 
 window.addEventListener('pointermove', (e) => {
+  if (activePointers.has(e.pointerId)) {
+    activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  }
   updatePointerFromEvent(e);
 
-  if (isDragging) {
+  // Two-finger pinch / expand zoom on touch screens
+  if (activePointers.size >= 2) {
+    const curDist = Math.max(20, getPinchDistance());
+    if (pinchStartDist > 0) {
+      const ratio = pinchStartDist / curDist;
+      targetDistance = Math.max(3.2, Math.min(8.4, pinchStartCamDist * ratio));
+    }
+    return;
+  }
+
+  if (isDragging && activePointers.size === 1) {
     const dx = e.clientX - lastPointerX;
     const dy = e.clientY - lastPointerY;
     if (Math.hypot(e.clientX - pointerDownX, e.clientY - pointerDownY) > 6) {
@@ -402,26 +435,47 @@ window.addEventListener('pointermove', (e) => {
   }
 });
 
-window.addEventListener('pointerup', (e) => {
-  if (!isDragging) return;
-  isDragging = false;
-  canvas.style.cursor = hoveredDigitId >= 0 ? 'pointer' : 'grab';
+function handlePointerRelease(e) {
+  const hadPointer = activePointers.delete(e.pointerId);
+  if (!hadPointer && !isDragging) return;
 
-  if (!dragMoved) {
-    updatePointerFromEvent(e);
-    raycaster.setFromCamera(pointerNDC, camera);
-    const hits = raycaster.intersectObjects(rocky.clickableMeshes, false);
-    if (hits.length > 0 && typeof hits[0].object.userData.digitId === 'number') {
-      triggerDigit(hits[0].object.userData.digitId, true);
+  if (activePointers.size === 1) {
+    // One finger remains after a pinch — anchor it cleanly so camera doesn't jump
+    const remaining = Array.from(activePointers.values())[0];
+    lastPointerX = remaining.x;
+    lastPointerY = remaining.y;
+    return;
+  }
+
+  if (activePointers.size === 0) {
+    const shouldTap = isDragging && !dragMoved && !wasPinching && e.type === 'pointerup';
+    isDragging = false;
+    wasPinching = false;
+    canvas.style.cursor = hoveredDigitId >= 0 ? 'pointer' : 'grab';
+
+    if (shouldTap) {
+      updatePointerFromEvent(e);
+      raycaster.setFromCamera(pointerNDC, camera);
+      const hits = raycaster.intersectObjects(rocky.clickableMeshes, false);
+      if (hits.length > 0 && typeof hits[0].object.userData.digitId === 'number') {
+        triggerDigit(hits[0].object.userData.digitId, true);
+      }
     }
   }
-});
+}
+
+window.addEventListener('pointerup', handlePointerRelease);
+window.addEventListener('pointercancel', handlePointerRelease);
+
+// Prevent iOS Safari/Chrome native page pinch-zoom from hijacking 2-finger canvas zoom
+canvas.addEventListener('gesturestart', (e) => e.preventDefault(), { passive: false });
+canvas.addEventListener('gesturechange', (e) => e.preventDefault(), { passive: false });
 
 canvas.addEventListener(
   'wheel',
   (e) => {
     e.preventDefault();
-    targetDistance = Math.max(3.6, Math.min(7.6, targetDistance + e.deltaY * 0.0035));
+    targetDistance = Math.max(3.2, Math.min(8.4, targetDistance + e.deltaY * 0.0035));
   },
   { passive: false }
 );
