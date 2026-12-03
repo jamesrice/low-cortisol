@@ -84,7 +84,7 @@ export default function App() {
     resolveSceneFromQuery(new URLSearchParams(window.location.search).get('demo'))
   );
   const initialRemoteDemoRef = useRef<string | null>(
-    activeScene === 'arc' || activeScene === 'rocky'
+    activeScene === 'arc' || activeScene === 'rocky' || activeScene === 'yeti'
       ? null
       : (getSceneById(activeScene).liveDemoParam ?? 'moss')
   );
@@ -137,7 +137,7 @@ export default function App() {
   const handleSelectScene = useCallback(
     (next: LowCortisolSceneId) => {
       activeSceneRef.current = next;
-      if (next === 'arc' || next === 'rocky') {
+      if (next === 'arc' || next === 'rocky' || next === 'yeti') {
         // Explicitly stop any active webcam / mic / audio streams inside the outgoing iframe before unmount
         remoteIframeRef.current?.contentWindow?.postMessage(
           { type: 'lc:stop-sensors' },
@@ -201,7 +201,7 @@ export default function App() {
     paletteRef.current = palette;
     const body = document.body;
     body.classList.remove('theme-violet', 'theme-cyan', 'theme-amber', 'theme-spectrum');
-    if (activeScene === 'snow') {
+    if (activeScene === 'snow' || activeScene === 'yeti') {
       body.classList.add('theme-cyan');
     } else if (activeScene === 'dog' || activeScene === 'rocky') {
       body.classList.add('theme-amber');
@@ -832,6 +832,7 @@ export default function App() {
   const currentSceneMeta = getSceneById(activeScene);
   const isArcScene = activeScene === 'arc';
   const isRockyScene = activeScene === 'rocky';
+  const isYetiScene = activeScene === 'yeti';
 
   return (
     <main
@@ -890,14 +891,14 @@ export default function App() {
           toastMessage={toastMessage}
           stats={stats}
         />
-      ) : isRockyScene ? (
+      ) : isRockyScene || isYetiScene ? (
         <>
           <iframe
             ref={remoteIframeRef}
-            key="low-cortisol-rocky"
-            title="Rocky — Low Cortisol"
-            src="/rocky/index.html"
-            className="fixed inset-0 w-full h-full border-0 bg-[#131110]"
+            key={isYetiScene ? 'low-cortisol-yeti' : 'low-cortisol-rocky'}
+            title={isYetiScene ? 'Yeti & Bigfoot — Low Cortisol' : 'Rocky — Low Cortisol'}
+            src={isYetiScene ? '/yeti/index.html' : '/rocky/index.html'}
+            className={`fixed inset-0 w-full h-full border-0 ${isYetiScene ? 'bg-[#0c1118]' : 'bg-[#131110]'}`}
             allow="autoplay"
           />
           <aside

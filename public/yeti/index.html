@@ -1,0 +1,366 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Yeti — Low Cortisol</title>
+    <style>
+      :root {
+        --bg: #0c1118;
+        --glass: rgba(12, 18, 28, 0.74);
+        --glass-border: rgba(164, 214, 255, 0.18);
+        --text: rgba(238, 246, 255, 0.94);
+        --muted: rgba(182, 206, 232, 0.68);
+        --accent: #7cc8ff;
+        --accent-soft: rgba(124, 200, 255, 0.2);
+        --accent-hover: rgba(124, 200, 255, 0.14);
+        --accent-border: rgba(124, 200, 255, 0.46);
+        --accent-ink: #071320;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        background: var(--bg);
+        color: var(--text);
+        font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Roboto, sans-serif;
+        -webkit-font-smoothing: antialiased;
+        user-select: none;
+      }
+
+      #yeti-canvas {
+        display: block;
+        width: 100vw;
+        height: 100vh;
+        cursor: grab;
+        touch-action: none;
+      }
+
+      #standalone-bar {
+        position: fixed;
+        top: 16px;
+        left: 16px;
+        z-index: 20;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        padding: 4px;
+        border-radius: 12px;
+        background: var(--glass);
+        border: 1px solid var(--glass-border);
+        backdrop-filter: blur(16px);
+        -webkit-backdrop-filter: blur(16px);
+      }
+
+      body.embedded #standalone-bar {
+        display: none;
+      }
+
+      .standalone-title {
+        padding: 0 8px;
+        font-size: 13px;
+        font-weight: 600;
+        color: var(--text);
+      }
+
+      /* Upper-right audio icon matching Low Cortisol sensory-dock */
+      .sensory-dock {
+        position: fixed;
+        top: max(16px, env(safe-area-inset-top));
+        right: max(16px, env(safe-area-inset-right));
+        z-index: 20;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        pointer-events: none;
+      }
+
+      .sensory-btn {
+        position: relative;
+        pointer-events: auto;
+        appearance: none;
+        width: 40px;
+        height: 40px;
+        padding: 0;
+        border-radius: 50%;
+        border: 1px solid var(--glass-border);
+        background: var(--glass);
+        backdrop-filter: blur(14px);
+        -webkit-backdrop-filter: blur(14px);
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+        color: var(--muted);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        touch-action: manipulation;
+        transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease, transform 0.16s ease;
+      }
+
+      .sensory-btn svg {
+        width: 18px;
+        height: 18px;
+        stroke: currentColor;
+        fill: none;
+        stroke-width: 1.75;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        pointer-events: none;
+      }
+
+      .sensory-btn:hover {
+        color: var(--text);
+        border-color: var(--accent-border);
+        background: var(--accent-hover);
+      }
+
+      .sensory-btn:active {
+        transform: scale(0.95);
+      }
+
+      .sensory-btn.is-active {
+        color: var(--accent-ink);
+        border-color: var(--accent);
+        background: var(--accent);
+      }
+
+      .sensory-btn .icon-on {
+        display: none;
+      }
+
+      .sensory-btn.is-active .icon-off {
+        display: none;
+      }
+
+      .sensory-btn.is-active .icon-on {
+        display: block;
+      }
+
+      /* Collapsible Upper-Left Controls Panel */
+      #controls-panel {
+        position: fixed;
+        top: 64px;
+        left: 16px;
+        width: min(272px, calc(100vw - 32px));
+        max-height: calc(100vh - 84px);
+        overflow-y: auto;
+        z-index: 18;
+        padding: 14px;
+        border-radius: 14px;
+        background: var(--glass);
+        border: 1px solid var(--glass-border);
+        backdrop-filter: blur(18px);
+        -webkit-backdrop-filter: blur(18px);
+        box-shadow: 0 12px 32px rgba(0, 0, 0, 0.42);
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        opacity: 0;
+        transform: translateY(-6px);
+        pointer-events: none;
+        transition: opacity 160ms ease, transform 160ms ease;
+      }
+
+      #controls-panel.open {
+        opacity: 1;
+        transform: translateY(0);
+        pointer-events: auto;
+      }
+
+      .section-label {
+        font-size: 12px;
+        font-weight: 500;
+        color: var(--muted);
+        margin-bottom: 6px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+
+      .mood-meter {
+        height: 6px;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.08);
+        overflow: hidden;
+      }
+
+      #calm-fill {
+        height: 100%;
+        width: 28%;
+        border-radius: 999px;
+        background: var(--accent);
+        transition: width 220ms ease;
+      }
+
+      .segmented {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 6px;
+      }
+
+      .action-stack {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 6px;
+      }
+
+      .panel-btn {
+        appearance: none;
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        background: rgba(255, 255, 255, 0.04);
+        color: var(--text);
+        border-radius: 9px;
+        padding: 8px 10px;
+        font-size: 12.5px;
+        font-weight: 500;
+        cursor: pointer;
+        transition: background 140ms ease, border-color 140ms ease, transform 110ms ease;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+      }
+
+      .panel-btn:hover {
+        background: rgba(255, 255, 255, 0.09);
+        border-color: var(--accent-border);
+      }
+
+      .panel-btn:active {
+        transform: scale(0.98);
+      }
+
+      .panel-btn.active {
+        background: var(--accent-soft);
+        border-color: var(--accent-border);
+        color: var(--accent);
+      }
+
+      .panel-btn.full {
+        grid-column: 1 / -1;
+      }
+
+      .panel-note {
+        margin: 0;
+        font-size: 12px;
+        line-height: 1.45;
+        color: var(--muted);
+        padding-top: 8px;
+        border-top: 1px solid rgba(255, 255, 255, 0.08);
+      }
+
+      #phrase-pill {
+        position: fixed;
+        bottom: max(22px, env(safe-area-inset-bottom));
+        left: 50%;
+        transform: translateX(-50%) translateY(6px);
+        max-width: calc(100vw - 32px);
+        text-align: center;
+        padding: 7px 14px;
+        border-radius: 999px;
+        background: var(--glass);
+        border: 1px solid var(--accent-border);
+        backdrop-filter: blur(14px);
+        -webkit-backdrop-filter: blur(14px);
+        font-size: 12.5px;
+        font-weight: 500;
+        color: var(--text);
+        opacity: 0;
+        transition: opacity 220ms ease, transform 220ms ease;
+        pointer-events: none;
+        z-index: 15;
+      }
+
+      #phrase-pill.visible {
+        opacity: 1;
+        transform: translateX(-50%) translateY(0);
+      }
+
+      @media (pointer: coarse) {
+        .sensory-btn {
+          width: 44px;
+          height: 44px;
+        }
+      }
+
+      @media (max-width: 600px) {
+        .sensory-dock {
+          top: calc(max(16px, env(safe-area-inset-top)) + 56px);
+          right: 10px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="yeti-canvas"></canvas>
+
+    <div id="standalone-bar">
+      <span class="standalone-title">Yeti</span>
+      <button id="btn-standalone-controls" type="button" class="panel-btn">Controls</button>
+    </div>
+
+    <div class="sensory-dock" aria-label="Audio control">
+      <button
+        id="btn-audio"
+        class="sensory-btn"
+        type="button"
+        aria-pressed="false"
+        aria-label="Toggle Yeti audio"
+        title="Yeti Audio (Muted)"
+      >
+        <svg class="icon-off" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M11 5 6 9H3v6h3l5 4V5Z" />
+          <path d="M22 9.5 17 14.5" />
+          <path d="M17 9.5 22 14.5" />
+        </svg>
+        <svg class="icon-on" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M11 5 6 9H3v6h3l5 4V5Z" />
+          <path d="M15.5 8.8a4.8 4.8 0 0 1 0 6.4" />
+          <path d="M18.6 6a8.8 8.8 0 0 1 0 12" />
+        </svg>
+      </button>
+    </div>
+
+    <aside id="controls-panel" aria-label="Yeti controls">
+      <div>
+        <div class="section-label">
+          <span>Mood</span>
+          <span id="mood-label">Guarded · pet slowly</span>
+        </div>
+        <div class="mood-meter"><div id="calm-fill"></div></div>
+      </div>
+
+      <div>
+        <div class="section-label">Coat</div>
+        <div class="segmented">
+          <button id="btn-coat-yeti" type="button" class="panel-btn active">Alpine Yeti</button>
+          <button id="btn-coat-bigfoot" type="button" class="panel-btn">Bigfoot</button>
+        </div>
+      </div>
+
+      <div>
+        <div class="section-label">Interactions</div>
+        <div class="action-stack">
+          <button id="btn-scritch" type="button" class="panel-btn">Chin Scritch</button>
+          <button id="btn-boop" type="button" class="panel-btn">Nose Boop</button>
+          <button id="btn-shake" type="button" class="panel-btn full">Shake Off Frost</button>
+        </div>
+      </div>
+
+      <p class="panel-note">
+        Stroke his fur slowly to calm him into a warm purr. Tap his nose for a playful boop, or rub his chin. Pinch or scroll to zoom.
+      </p>
+    </aside>
+
+    <div id="phrase-pill"></div>
+
+    <script type="module" src="./main.js"></script>
+  </body>
+</html>

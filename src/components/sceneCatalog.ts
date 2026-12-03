@@ -1,4 +1,4 @@
-export type LowCortisolSceneId = 'arc' | 'moss' | 'snow' | 'dog' | 'film' | 'rocky';
+export type LowCortisolSceneId = 'arc' | 'moss' | 'snow' | 'dog' | 'film' | 'rocky' | 'yeti';
 
 export type MotionTrackerStrategy = 'arc-custom' | 'engine-default' | 'pointer-only';
 
@@ -51,6 +51,12 @@ export const LOW_CORTISOL_SCENES: ReadonlyArray<SceneDescriptor> = [
     subtitle: '5-digit Eridian companion with 2-leg stability',
     motionTracker: 'pointer-only',
   },
+  {
+    id: 'yeti',
+    name: 'Yeti & Bigfoot',
+    subtitle: 'Scarred gentle giant · pet fur to calm & nurture',
+    motionTracker: 'pointer-only',
+  },
 ];
 
 export function getSceneById(id: LowCortisolSceneId): SceneDescriptor {
@@ -68,6 +74,7 @@ export function resolveSceneFromQuery(param: string | null | undefined): LowCort
   if (normalized === 'dog' || normalized === 'fur' || normalized === 'dog-fur' || normalized === 'petting') return 'dog';
   if (normalized === 'film' || normalized === 'film-bloom' || normalized === 'bloom' || normalized === 'lake') return 'film';
   if (normalized === 'rocky' || normalized === 'eridian' || normalized === 'hail-mary') return 'rocky';
+  if (normalized === 'yeti' || normalized === 'bigfoot' || normalized === 'sasquatch') return 'yeti';
   return 'moss';
 }
 

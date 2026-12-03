@@ -1,0 +1,309 @@
+/**
+ * Procedural Nurturing Voice, Chest Purr & Alpine Wind Audio Engine for Yeti / Bigfoot.
+ *
+ * Includes full iOS Chrome/WebKit audio unlock (navigator.audioSession + silent WAV
+ * + synchronous AudioContext resume inside user gesture).
+ */
+
+const SILENT_WAV_DATA_URI =
+  'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
+
+function unlockIOSAudioSession(ctx) {
+  try {
+    if ('audioSession' in navigator && navigator.audioSession) {
+      navigator.audioSession.type = 'playback';
+    }
+  } catch {}
+
+  try {
+    const el = new Audio(SILENT_WAV_DATA_URI);
+    el.playsInline = true;
+    el.setAttribute('playsinline', '');
+    el.volume = 0.01;
+    const p = el.play();
+    if (p && typeof p.catch === 'function') p.catch(() => {});
+  } catch {}
+
+  if (ctx) {
+    try {
+      const buf = ctx.createBuffer(1, 1, 22050);
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+      src.connect(ctx.destination);
+      src.start(0);
+    } catch {}
+    if (ctx.state !== 'running') {
+      try {
+        ctx.resume().catch(() => {});
+      } catch {}
+    }
+  }
+}
+
+export function createYetiAudio() {
+  let ctx = null;
+  let master = null;
+  let purrOscA = null;
+  let purrOscB = null;
+  let purrLfo = null;
+  let purrGain = null;
+  let windGain = null;
+  let noiseBuffer = null;
+  let enabled = false;
+
+  function ensureContext() {
+    if (ctx && master) return true;
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return false;
+    ctx = new AC({ latencyHint: 'interactive' });
+
+    master = ctx.createGain();
+    master.gain.value = 0;
+
+    const warmBus = ctx.createBiquadFilter();
+    warmBus.type = 'lowpass';
+    warmBus.frequency.value = 1800;
+    warmBus.Q.value = 0.6;
+
+    master.connect(warmBus);
+    warmBus.connect(ctx.destination);
+
+    // Pre-generate 2s pink-ish noise buffer for breath, snow wind & nose-boop huff
+    const sr = ctx.sampleRate;
+    noiseBuffer = ctx.createBuffer(1, sr * 2, sr);
+    const data = noiseBuffer.getChannelData(0);
+    let b0 = 0;
+    let b1 = 0;
+    let b2 = 0;
+    for (let i = 0; i < data.length; i++) {
+      const white = Math.random() * 2 - 1;
+      b0 = 0.997 * b0 + white * 0.029;
+      b1 = 0.985 * b1 + white * 0.032;
+      b2 = 0.95 * b2 + white * 0.048;
+      data[i] = (b0 + b1 + b2 + white * 0.02) * 0.7;
+    }
+
+    // Subtle alpine breeze / forest air bed
+    const windSrc = ctx.createBufferSource();
+    windSrc.buffer = noiseBuffer;
+    windSrc.loop = true;
+    const windFilter = ctx.createBiquadFilter();
+    windFilter.type = 'bandpass';
+    windFilter.frequency.value = 260;
+    windFilter.Q.value = 1.4;
+    windGain = ctx.createGain();
+    windGain.gain.value = 0.045;
+    windSrc.connect(windFilter);
+    windFilter.connect(windGain);
+    windGain.connect(master);
+    windSrc.start();
+
+    // Continuous deep warm chest purr / nurturing resonant hum (modulated by calm & petting)
+    const purrFilter = ctx.createBiquadFilter();
+    purrFilter.type = 'lowpass';
+    purrFilter.frequency.value = 210;
+    purrFilter.Q.value = 1.8;
+
+    purrGain = ctx.createGain();
+    purrGain.gain.value = 0.001;
+
+    purrOscA = ctx.createOscillator();
+    purrOscA.type = 'sawtooth';
+    purrOscA.frequency.value = 58; // deep comforting bass resonance
+
+    purrOscB = ctx.createOscillator();
+    purrOscB.type = 'triangle';
+    purrOscB.frequency.value = 87; // warm resonant fifth (58 * 1.5)
+
+    // Gentle purr flutter LFO (~16Hz chest purr vibration)
+    purrLfo = ctx.createOscillator();
+    purrLfo.type = 'sine';
+    purrLfo.frequency.value = 15.5;
+    const lfoDepth = ctx.createGain();
+    lfoDepth.gain.value = 28;
+    purrLfo.connect(lfoDepth);
+    lfoDepth.connect(purrFilter.frequency);
+
+    const mixA = ctx.createGain();
+    mixA.gain.value = 0.55;
+    const mixB = ctx.createGain();
+    mixB.gain.value = 0.45;
+
+    purrOscA.connect(mixA);
+    purrOscB.connect(mixB);
+    mixA.connect(purrFilter);
+    mixB.connect(purrFilter);
+    purrFilter.connect(purrGain);
+    purrGain.connect(master);
+
+    purrOscA.start();
+    purrOscB.start();
+    purrLfo.start();
+
+    return true;
+  }
+
+  async function toggle() {
+    enabled = !enabled;
+    if (enabled) {
+      if (!ensureContext()) {
+        enabled = false;
+        return false;
+      }
+      unlockIOSAudioSession(ctx);
+      if (ctx.state !== 'running') {
+        try {
+          await ctx.resume();
+        } catch {}
+      }
+      const now = ctx.currentTime;
+      master.gain.cancelScheduledValues(now);
+      master.gain.setTargetAtTime(0.68, now, 0.08);
+    } else if (ctx && master) {
+      const now = ctx.currentTime;
+      master.gain.cancelScheduledValues(now);
+      master.gain.setTargetAtTime(0, now, 0.08);
+    }
+    return enabled;
+  }
+
+  /** Continuously modulate the warm chest purr based on calm, affection & petting warmth. */
+  function updateContinuous(calm, pettingIntensity, scritchBliss, breathPhase) {
+    if (!enabled || !ctx || !purrGain || ctx.state !== 'running') return;
+    const now = ctx.currentTime;
+    const breathWave = 0.72 + 0.28 * Math.sin(breathPhase);
+    // Purr grows rich and nurturing as calm rises and while being petted/scritched
+    const targetPurr =
+      (0.015 + Math.pow(calm, 1.4) * 0.14 + pettingIntensity * 0.12 + scritchBliss * 0.11) *
+      breathWave;
+    purrGain.gain.setTargetAtTime(targetPurr, now, 0.12);
+
+    // Pitch gently warms upward by a few Hz as he relaxes into nurturing mode
+    const baseHz = 54 + calm * 12 + scritchBliss * 6;
+    purrOscA.frequency.setTargetAtTime(baseHz, now, 0.25);
+    purrOscB.frequency.setTargetAtTime(baseHz * 1.5, now, 0.25);
+  }
+
+  /** Soft melodic questioning "hmm-oo?" coo when he wants attention. */
+  function playAttentionCoo() {
+    if (!enabled || !ctx || !master) return;
+    if (ctx.state !== 'running') ctx.resume().catch(() => {});
+    const now = ctx.currentTime;
+
+    const osc = ctx.createOscillator();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(118, now);
+    osc.frequency.exponentialRampToValueAtTime(152, now + 0.28);
+    osc.frequency.exponentialRampToValueAtTime(174, now + 0.52);
+
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(340, now);
+    filter.frequency.linearRampToValueAtTime(480, now + 0.45);
+    filter.Q.value = 2.4;
+
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(0.24, now + 0.12);
+    gain.gain.exponentialRampToValueAtTime(0.0005, now + 0.68);
+
+    osc.connect(filter);
+    filter.connect(gain);
+    gain.connect(master);
+    osc.start(now);
+    osc.stop(now + 0.72);
+  }
+
+  /** Deep warm nurturing exhaled sigh + gentle lullaby hum when deeply calmed. */
+  function playNurturingSigh() {
+    if (!enabled || !ctx || !master || !noiseBuffer) return;
+    if (ctx.state !== 'running') ctx.resume().catch(() => {});
+    const now = ctx.currentTime;
+
+    // Warm falling melodic hum ("mmmmm-ahhh")
+    const osc = ctx.createOscillator();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(132, now);
+    osc.frequency.exponentialRampToValueAtTime(98, now + 1.15);
+
+    const humGain = ctx.createGain();
+    humGain.gain.setValueAtTime(0.0001, now);
+    humGain.gain.linearRampToValueAtTime(0.18, now + 0.25);
+    humGain.gain.exponentialRampToValueAtTime(0.0005, now + 1.3);
+
+    osc.connect(humGain);
+    humGain.connect(master);
+    osc.start(now);
+    osc.stop(now + 1.35);
+
+    // Soft breathy exhale
+    const breath = ctx.createBufferSource();
+    breath.buffer = noiseBuffer;
+    const bf = ctx.createBiquadFilter();
+    bf.type = 'bandpass';
+    bf.frequency.setValueAtTime(420, now);
+    bf.frequency.exponentialRampToValueAtTime(220, now + 1.2);
+    bf.Q.value = 1.6;
+    const bg = ctx.createGain();
+    bg.gain.setValueAtTime(0.0001, now);
+    bg.gain.linearRampToValueAtTime(0.14, now + 0.22);
+    bg.gain.exponentialRampToValueAtTime(0.0005, now + 1.25);
+
+    breath.connect(bf);
+    bf.connect(bg);
+    bg.connect(master);
+    breath.start(now);
+    breath.stop(now + 1.3);
+  }
+
+  /** Playful surprised nose-boop huff/sneeze puff! */
+  function playNoseBoopHuff() {
+    if (!enabled || !ctx || !master || !noiseBuffer) return;
+    if (ctx.state !== 'running') ctx.resume().catch(() => {});
+    const now = ctx.currentTime;
+
+    // Quick surprised chirp
+    const osc = ctx.createOscillator();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(140, now);
+    osc.frequency.exponentialRampToValueAtTime(235, now + 0.08);
+    osc.frequency.exponentialRampToValueAtTime(110, now + 0.22);
+    const og = ctx.createGain();
+    og.gain.setValueAtTime(0.0001, now);
+    og.gain.linearRampToValueAtTime(0.2, now + 0.02);
+    og.gain.exponentialRampToValueAtTime(0.0005, now + 0.25);
+    osc.connect(og);
+    og.connect(master);
+    osc.start(now);
+    osc.stop(now + 0.28);
+
+    // Puff of snowy breath
+    const puff = ctx.createBufferSource();
+    puff.buffer = noiseBuffer;
+    const pf = ctx.createBiquadFilter();
+    pf.type = 'bandpass';
+    pf.frequency.setValueAtTime(950, now + 0.06);
+    pf.frequency.exponentialRampToValueAtTime(360, now + 0.36);
+    pf.Q.value = 1.1;
+    const pg = ctx.createGain();
+    pg.gain.setValueAtTime(0.0001, now + 0.05);
+    pg.gain.linearRampToValueAtTime(0.28, now + 0.09);
+    pg.gain.exponentialRampToValueAtTime(0.0005, now + 0.4);
+    puff.connect(pf);
+    pf.connect(pg);
+    pg.connect(master);
+    puff.start(now + 0.05);
+    puff.stop(now + 0.45);
+  }
+
+  return {
+    get enabled() {
+      return enabled;
+    },
+    toggle,
+    updateContinuous,
+    playAttentionCoo,
+    playNurturingSigh,
+    playNoseBoopHuff,
+  };
+}
