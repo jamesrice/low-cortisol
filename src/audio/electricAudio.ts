@@ -10,6 +10,39 @@ export interface ElectricAudioController {
   dispose(): void;
 }
 
+const SILENT_WAV_DATA_URI =
+  'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
+
+function unlockIOSAudioSession(audioCtx: AudioContext | null): void {
+  try {
+    const nav = navigator as Navigator & { audioSession?: { type: string } };
+    if (nav.audioSession) {
+      nav.audioSession.type = 'playback';
+    }
+  } catch {}
+
+  try {
+    const el = new Audio(SILENT_WAV_DATA_URI);
+    el.setAttribute('playsinline', '');
+    el.volume = 0.01;
+    const p = el.play();
+    if (p && typeof p.catch === 'function') p.catch(() => {});
+  } catch {}
+
+  if (audioCtx) {
+    try {
+      const buf = audioCtx.createBuffer(1, 1, 22050);
+      const src = audioCtx.createBufferSource();
+      src.buffer = buf;
+      src.connect(audioCtx.destination);
+      src.start(0);
+    } catch {}
+    if (audioCtx.state !== 'running') {
+      audioCtx.resume().catch(() => {});
+    }
+  }
+}
+
 export function createElectricAudio(): ElectricAudioController {
   let ctx: AudioContext | null = null;
   let masterGain: GainNode | null = null;
@@ -158,7 +191,8 @@ export function createElectricAudio(): ElectricAudioController {
         enabled = false;
         return false;
       }
-      if (ctx.state === 'suspended') {
+      unlockIOSAudioSession(ctx);
+      if (ctx.state !== 'running') {
         await ctx.resume();
       }
       const now = ctx.currentTime;
