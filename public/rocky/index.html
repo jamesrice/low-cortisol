@@ -287,9 +287,11 @@
 
       #phrase-pill {
         position: fixed;
-        top: 18px;
+        bottom: max(22px, env(safe-area-inset-bottom));
         left: 50%;
-        transform: translateX(-50%) translateY(-6px);
+        transform: translateX(-50%) translateY(6px);
+        max-width: calc(100vw - 32px);
+        text-align: center;
         opacity: 0;
         transition: opacity 220ms ease, transform 220ms ease;
         pointer-events: none;
@@ -304,7 +306,7 @@
 
       #hover-tip {
         position: fixed;
-        bottom: 22px;
+        bottom: calc(max(22px, env(safe-area-inset-bottom)) + 44px);
         left: 50%;
         transform: translateX(-50%);
         opacity: 0;
@@ -316,6 +318,20 @@
 
       #hover-tip.visible {
         opacity: 1;
+      }
+
+      @media (pointer: coarse) {
+        .sensory-btn {
+          width: 44px;
+          height: 44px;
+        }
+      }
+
+      @media (max-width: 600px) {
+        .sensory-dock {
+          top: calc(max(16px, env(safe-area-inset-top)) + 56px);
+          right: 10px;
+        }
       }
     </style>
   </head>
