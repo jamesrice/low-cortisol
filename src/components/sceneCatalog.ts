@@ -1,4 +1,4 @@
-export type LowCortisolSceneId = 'arc' | 'moss' | 'snow' | 'dog' | 'film' | 'rocky' | 'yeti';
+export type LowCortisolSceneId = 'arc' | 'moss' | 'snow' | 'dog' | 'film' | 'rocky' | 'yeti' | 'stephenson';
 
 export type MotionTrackerStrategy = 'arc-custom' | 'engine-default' | 'pointer-only';
 
@@ -57,6 +57,12 @@ export const LOW_CORTISOL_SCENES: ReadonlyArray<SceneDescriptor> = [
     subtitle: 'Scarred gentle giant · pet fur to calm & nurture',
     motionTracker: 'pointer-only',
   },
+  {
+    id: 'stephenson',
+    name: 'Stephenson Bot',
+    subtitle: 'Artificial General Engineer · rapid discovery engine',
+    motionTracker: 'pointer-only',
+  },
 ];
 
 export function getSceneById(id: LowCortisolSceneId): SceneDescriptor {
@@ -75,6 +81,16 @@ export function resolveSceneFromQuery(param: string | null | undefined): LowCort
   if (normalized === 'film' || normalized === 'film-bloom' || normalized === 'bloom' || normalized === 'lake') return 'film';
   if (normalized === 'rocky' || normalized === 'eridian' || normalized === 'hail-mary') return 'rocky';
   if (normalized === 'yeti' || normalized === 'bigfoot' || normalized === 'sasquatch') return 'yeti';
+  if (
+    normalized === 'stephenson' ||
+    normalized === 'stephenson-bot' ||
+    normalized === 'neal' ||
+    normalized === 'age' ||
+    normalized === 'engineer' ||
+    normalized === 'diamond-age'
+  ) {
+    return 'stephenson';
+  }
   return 'moss';
 }
 

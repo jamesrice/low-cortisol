@@ -84,7 +84,7 @@ export default function App() {
     resolveSceneFromQuery(new URLSearchParams(window.location.search).get('demo'))
   );
   const initialRemoteDemoRef = useRef<string | null>(
-    activeScene === 'arc' || activeScene === 'rocky' || activeScene === 'yeti'
+    activeScene === 'arc' || activeScene === 'rocky' || activeScene === 'yeti' || activeScene === 'stephenson'
       ? null
       : (getSceneById(activeScene).liveDemoParam ?? 'moss')
   );
@@ -137,7 +137,7 @@ export default function App() {
   const handleSelectScene = useCallback(
     (next: LowCortisolSceneId) => {
       activeSceneRef.current = next;
-      if (next === 'arc' || next === 'rocky' || next === 'yeti') {
+      if (next === 'arc' || next === 'rocky' || next === 'yeti' || next === 'stephenson') {
         // Explicitly stop any active webcam / mic / audio streams inside the outgoing iframe before unmount
         remoteIframeRef.current?.contentWindow?.postMessage(
           { type: 'lc:stop-sensors' },
@@ -203,7 +203,7 @@ export default function App() {
     body.classList.remove('theme-violet', 'theme-cyan', 'theme-amber', 'theme-spectrum');
     if (activeScene === 'snow' || activeScene === 'yeti') {
       body.classList.add('theme-cyan');
-    } else if (activeScene === 'dog' || activeScene === 'rocky') {
+    } else if (activeScene === 'dog' || activeScene === 'rocky' || activeScene === 'stephenson') {
       body.classList.add('theme-amber');
     } else if (activeScene === 'film') {
       body.classList.add('theme-spectrum');
@@ -833,6 +833,8 @@ export default function App() {
   const isArcScene = activeScene === 'arc';
   const isRockyScene = activeScene === 'rocky';
   const isYetiScene = activeScene === 'yeti';
+  const isStephensonScene = activeScene === 'stephenson';
+  const isStandaloneIframeScene = isRockyScene || isYetiScene || isStephensonScene;
 
   return (
     <main
@@ -891,14 +893,34 @@ export default function App() {
           toastMessage={toastMessage}
           stats={stats}
         />
-      ) : isRockyScene || isYetiScene ? (
+      ) : isStandaloneIframeScene ? (
         <>
           <iframe
             ref={remoteIframeRef}
-            key={isYetiScene ? 'low-cortisol-yeti' : 'low-cortisol-rocky'}
-            title={isYetiScene ? 'Yeti & Bigfoot — Low Cortisol' : 'Rocky — Low Cortisol'}
-            src={isYetiScene ? '/yeti/index.html' : '/rocky/index.html'}
-            className={`fixed inset-0 w-full h-full border-0 ${isYetiScene ? 'bg-[#0c1118]' : 'bg-[#131110]'}`}
+            key={
+              isYetiScene
+                ? 'low-cortisol-yeti'
+                : isStephensonScene
+                  ? 'low-cortisol-stephenson'
+                  : 'low-cortisol-rocky'
+            }
+            title={
+              isYetiScene
+                ? 'Yeti & Bigfoot — Low Cortisol'
+                : isStephensonScene
+                  ? 'Stephenson Bot — Low Cortisol'
+                  : 'Rocky — Low Cortisol'
+            }
+            src={
+              isYetiScene
+                ? '/yeti/index.html'
+                : isStephensonScene
+                  ? '/stephenson/index.html'
+                  : '/rocky/index.html'
+            }
+            className={`fixed inset-0 w-full h-full border-0 ${
+              isYetiScene ? 'bg-[#0c1118]' : isStephensonScene ? 'bg-[#0f0d0c]' : 'bg-[#131110]'
+            }`}
             allow={isYetiScene ? 'camera; autoplay' : 'autoplay'}
           />
           <aside
