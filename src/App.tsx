@@ -944,7 +944,7 @@ export default function App() {
                     ? 'bg-[#040913]'
                     : 'bg-[#131110]'
             }`}
-            allow={isYetiScene || isTelomereScene ? 'camera; autoplay' : 'autoplay'}
+            allow="camera; autoplay"
           />
           <aside
             aria-label="Scene navigation"

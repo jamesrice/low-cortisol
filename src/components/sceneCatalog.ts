@@ -1,6 +1,6 @@
 export type LowCortisolSceneId = 'arc' | 'moss' | 'snow' | 'dog' | 'film' | 'rocky' | 'yeti' | 'stephenson' | 'telomere';
 
-export type MotionTrackerStrategy = 'arc-custom' | 'engine-default' | 'pointer-only';
+export type MotionTrackerStrategy = 'arc-custom' | 'engine-default' | 'standalone-hands';
 
 export interface SceneDescriptor {
   id: LowCortisolSceneId;
@@ -49,25 +49,25 @@ export const LOW_CORTISOL_SCENES: ReadonlyArray<SceneDescriptor> = [
     id: 'rocky',
     name: 'Rocky',
     subtitle: '5-digit Eridian companion with 2-leg stability',
-    motionTracker: 'pointer-only',
+    motionTracker: 'standalone-hands',
   },
   {
     id: 'yeti',
     name: 'Yeti & Bigfoot',
     subtitle: 'Scarred gentle giant · pet fur to calm & nurture',
-    motionTracker: 'pointer-only',
+    motionTracker: 'standalone-hands',
   },
   {
     id: 'stephenson',
     name: 'Stephenson Bot',
     subtitle: 'Artificial General Engineer · rapid discovery engine',
-    motionTracker: 'pointer-only',
+    motionTracker: 'standalone-hands',
   },
   {
     id: 'telomere',
     name: 'Telomere',
     subtitle: 'Cryo-EM T-loop · stretch DNA & dock shelterin',
-    motionTracker: 'pointer-only',
+    motionTracker: 'standalone-hands',
   },
 ];
 

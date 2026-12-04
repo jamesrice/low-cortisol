@@ -17,13 +17,17 @@ import {
   measureLimbPairClearance,
   resolveLimbCollisions,
 } from './limbCollision.js';
+import { createRockyHandTracker } from './rockyHands.js';
 
 const canvas = document.getElementById('rocky-canvas');
+const handOverlay = document.getElementById('hand-overlay');
 const hudPhrase = document.getElementById('phrase-pill');
 const hudHover = document.getElementById('hover-tip');
 const digitBar = document.getElementById('digit-bar');
 const btnResituate = document.getElementById('btn-resituate');
 const btnLower = document.getElementById('btn-lower');
+const btnCamUnderlay = document.getElementById('btn-cam-underlay');
+const btnHands = document.getElementById('btn-hands');
 const btnAudio = document.getElementById('btn-audio');
 const controlsPanel = document.getElementById('controls-panel');
 const btnStandaloneControls = document.getElementById('btn-standalone-controls');
@@ -34,6 +38,20 @@ function syncAudioButton(on) {
   btnAudio.setAttribute('aria-pressed', on ? 'true' : 'false');
   btnAudio.title = on ? 'Eridian Audio (On)' : 'Eridian Audio (Muted)';
 }
+
+function syncHandsButton(active, loading = false) {
+  if (!btnHands) return;
+  btnHands.classList.toggle('is-active', active);
+  btnHands.classList.toggle('is-loading', loading);
+  btnHands.setAttribute('aria-pressed', active ? 'true' : 'false');
+  btnHands.title = loading
+    ? 'Starting Webcam Hand Tracking…'
+    : active
+      ? 'Webcam Hand Tracking (On)'
+      : 'Webcam Hand Tracking (Off)';
+}
+
+const hands = createRockyHandTracker(handOverlay);
 
 let controlsOpen = false;
 
@@ -324,6 +342,40 @@ if (btnAudio) {
   });
 }
 
+if (btnHands) {
+  btnHands.addEventListener('click', async () => {
+    if (hands.active) {
+      hands.stop();
+      syncHandsButton(false, false);
+      showPhrase('Webcam hand tracking off · touch & mouse active', 2.4);
+      return;
+    }
+    syncHandsButton(false, true);
+    showPhrase('Starting webcam hand tracking…', 3.2);
+    try {
+      await hands.start();
+      syncHandsButton(true, false);
+      showPhrase('Wave to say hello, hover to aim Point, or pinch any of Rocky’s 5 digits!', 4.2);
+    } catch (err) {
+      syncHandsButton(false, false);
+      const msg =
+        err && err.name === 'NotAllowedError'
+          ? 'Camera permission denied · touch & mouse remain active'
+          : 'Webcam unavailable · click or tap Rocky’s digits directly';
+      showPhrase(msg, 3.6);
+    }
+  });
+}
+
+if (btnCamUnderlay) {
+  btnCamUnderlay.addEventListener('click', () => {
+    const next = hands.cameraUnderlay === 'off' ? 'dim' : 'off';
+    hands.setCameraUnderlay(next);
+    btnCamUnderlay.textContent = next === 'dim' ? 'Camera: Dim' : 'Camera: Off';
+    btnCamUnderlay.classList.toggle('active', next === 'dim');
+  });
+}
+
 function syncHudButtons() {
   const queued = stability.getQueuedLimbId();
   for (let i = 0; i < LIMB_COUNT; i++) {
@@ -499,6 +551,8 @@ window.addEventListener('message', (ev) => {
     if (ev.data.type === 'lc:toggle-controls') {
       setControlsOpen(!controlsOpen);
     } else if (ev.data.type === 'lc:stop-sensors') {
+      hands.stop();
+      syncHandsButton(false, false);
       if (audio.enabled) {
         void audio.toggle().then((on) => {
           syncAudioButton(on);
@@ -636,6 +690,41 @@ function animate(now) {
     lookTarget.z + Math.cos(camAzimuth) * Math.cos(camElevation) * camDistance
   );
   camera.lookAt(lookTarget);
+
+  // Poll optional webcam hand tracker
+  if (hands.active) {
+    const trackedHands = hands.update(dt, window.innerWidth, window.innerHeight);
+    if (trackedHands.length >= 2 && trackedHands[0].isPinched && trackedHands[1].isPinched) {
+      if (trackedHands[0].pinchJustStarted || trackedHands[1].pinchJustStarted) {
+        triggerResituate(true);
+      }
+    } else if (trackedHands.length >= 1) {
+      const h = trackedHands[0];
+      const handNDC = new THREE.Vector2(h.ndcX, h.ndcY);
+      const camDir = new THREE.Vector3();
+      camera.getWorldDirection(camDir);
+      const planeCenter = new THREE.Vector3(bodyAnchor.x, 1.35, bodyAnchor.z).addScaledVector(camDir, -1.35);
+      pointerPlane.setFromNormalAndCoplanarPoint(camDir, planeCenter);
+      raycaster.setFromCamera(handNDC, camera);
+      raycaster.ray.intersectPlane(pointerPlane, pointerWorld3D);
+
+      const hits = raycaster.intersectObjects(rocky.clickableMeshes, false);
+      const handHover = hits.length > 0 && typeof hits[0].object.userData.digitId === 'number'
+        ? hits[0].object.userData.digitId
+        : -1;
+      if (handHover !== hoveredDigitId) {
+        hoveredDigitId = handHover;
+        syncHudButtons();
+      }
+
+      if (h.pinchJustStarted && handHover >= 0) {
+        triggerDigit(handHover, true);
+      } else if (h.waveEnergy >= 1.15 && stability.limbs[0].state !== 'gesturing') {
+        h.waveEnergy = 0;
+        triggerDigit(0, true);
+      }
+    }
+  }
 
   // Autonomous waiting-for-input behavior
   nextResituateIn -= dt;

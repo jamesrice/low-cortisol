@@ -44,6 +44,15 @@
         touch-action: none;
       }
 
+      #hand-overlay {
+        position: fixed;
+        inset: 0;
+        width: 100vw;
+        height: 100vh;
+        pointer-events: none;
+        z-index: 12;
+      }
+
       #standalone-bar {
         position: fixed;
         top: 16px;
@@ -130,6 +139,10 @@
         color: var(--accent-ink);
         border-color: var(--accent);
         background: var(--accent);
+      }
+
+      .sensory-btn.is-loading {
+        opacity: 0.72;
       }
 
       .sensory-btn .icon-on {
@@ -316,13 +329,30 @@
   </head>
   <body>
     <canvas id="stephenson-canvas"></canvas>
+    <canvas id="hand-overlay" aria-hidden="true"></canvas>
 
     <div id="standalone-bar">
       <span class="standalone-title">Stephenson Bot</span>
       <button id="btn-standalone-controls" type="button" class="panel-btn">Controls</button>
     </div>
 
-    <div class="sensory-dock" aria-label="Atelier audio control">
+    <div class="sensory-dock" aria-label="Webcam hand tracking and audio controls">
+      <button
+        id="btn-hands"
+        class="sensory-btn"
+        type="button"
+        aria-pressed="false"
+        aria-label="Toggle webcam hand tracking"
+        title="Webcam Hand Tracking (Off)"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M18 11V6a1.5 1.5 0 0 0-3 0v4" />
+          <path d="M15 10V4.5a1.5 1.5 0 0 0-3 0V10" />
+          <path d="M12 10V5.5a1.5 1.5 0 0 0-3 0V12" />
+          <path d="M9 12V8.5a1.5 1.5 0 0 0-3 0V15a6 6 0 0 0 6 6h2a6 6 0 0 0 6-6v-3a1.5 1.5 0 0 0-3 0" />
+        </svg>
+      </button>
+
       <button
         id="btn-audio"
         class="sensory-btn"
@@ -383,12 +413,13 @@
         <div class="grid-2">
           <button id="btn-breakthrough" type="button" class="panel-btn full">Collapse Breakthrough</button>
           <button id="btn-epigram" type="button" class="panel-btn">Ask Bot</button>
-          <button id="btn-reset-view" type="button" class="panel-btn">Reset View</button>
+          <button id="btn-cam-underlay" type="button" class="panel-btn">Camera: Off</button>
+          <button id="btn-reset-view" type="button" class="panel-btn full">Reset View</button>
         </div>
       </div>
 
       <p class="panel-note">
-        Drag across the floating specimen to compress centuries of discovery under your fingertips. Tap the bot's monocle for an engineering footnote, or its chest orrery to shift tempo.
+        Drag across the floating specimen (or glide &amp; pinch with webcam hands) to compress centuries of discovery. Tap or pinch the monocle for an engineering footnote, or the chest orrery to shift tempo.
       </p>
     </aside>
 

@@ -2,8 +2,11 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.172.0/build/three.m
 import { createDiscoveryEngine, EPOCHS } from './discoveryEngine.js';
 import { createStephensonAudio } from './stephensonAudio.js';
 import { createStephensonRig } from './stephensonMesh.js';
+import { createStephensonHandTracker } from './stephensonHands.js';
 
 const canvas = document.getElementById('stephenson-canvas');
+const handOverlay = document.getElementById('hand-overlay');
+const btnHands = document.getElementById('btn-hands');
 const btnAudio = document.getElementById('btn-audio');
 const controlsPanel = document.getElementById('controls-panel');
 const btnStandaloneControls = document.getElementById('btn-standalone-controls');
@@ -29,6 +32,7 @@ const tempoButtons = {
 
 const btnBreakthrough = document.getElementById('btn-breakthrough');
 const btnEpigram = document.getElementById('btn-epigram');
+const btnCamUnderlay = document.getElementById('btn-cam-underlay');
 const btnResetView = document.getElementById('btn-reset-view');
 
 let controlsOpen = false;
@@ -53,6 +57,18 @@ function syncAudioButton(on) {
   btnAudio.classList.toggle('is-active', on);
   btnAudio.setAttribute('aria-pressed', on ? 'true' : 'false');
   btnAudio.title = on ? 'Atelier Audio (On)' : 'Atelier Audio (Muted)';
+}
+
+function syncHandsButton(active, loading = false) {
+  if (!btnHands) return;
+  btnHands.classList.toggle('is-active', active);
+  btnHands.classList.toggle('is-loading', loading);
+  btnHands.setAttribute('aria-pressed', active ? 'true' : 'false');
+  btnHands.title = loading
+    ? 'Starting Webcam Hand Tracking…'
+    : active
+      ? 'Webcam Hand Tracking (On)'
+      : 'Webcam Hand Tracking (Off)';
 }
 
 // --- Transient Bottom-Center Epigram / Breakthrough Pill ---
@@ -167,6 +183,7 @@ scene.add(rig.root);
 
 const engine = createDiscoveryEngine('calculus');
 const audio = createStephensonAudio();
+const hands = createStephensonHandTracker(handOverlay);
 
 // Update CSS accent custom properties when epoch changes so the HUD harmonizes with the 3D optics
 function syncEpochUI() {
@@ -196,6 +213,40 @@ if (btnAudio) {
   btnAudio.addEventListener('click', () => {
     const on = audio.toggle();
     syncAudioButton(on);
+  });
+}
+
+if (btnHands) {
+  btnHands.addEventListener('click', async () => {
+    if (hands.active) {
+      hands.stop();
+      syncHandsButton(false, false);
+      showPhrase('Webcam hand tracking off · touch & mouse active', 2.4);
+      return;
+    }
+    syncHandsButton(false, true);
+    showPhrase('Starting webcam hand tracking…', 3.2);
+    try {
+      await hands.start();
+      syncHandsButton(true, false);
+      showPhrase('Glide hand over specimen to compress discovery · pinch to collapse or ask bot', 4.4);
+    } catch (err) {
+      syncHandsButton(false, false);
+      const msg =
+        err && err.name === 'NotAllowedError'
+          ? 'Camera permission denied · touch & mouse remain active'
+          : 'Webcam unavailable · drag the specimen directly with touch or mouse';
+      showPhrase(msg, 3.8);
+    }
+  });
+}
+
+if (btnCamUnderlay) {
+  btnCamUnderlay.addEventListener('click', () => {
+    const next = hands.cameraUnderlay === 'off' ? 'dim' : 'off';
+    hands.setCameraUnderlay(next);
+    btnCamUnderlay.textContent = next === 'dim' ? 'Camera: Dim' : 'Camera: Off';
+    btnCamUnderlay.classList.toggle('active', next === 'dim');
   });
 }
 
@@ -480,11 +531,95 @@ window.addEventListener('message', (ev) => {
     if (ev.data.type === 'lc:toggle-controls') {
       setControlsOpen(!controlsOpen);
     } else if (ev.data.type === 'lc:stop-sensors') {
+      hands.stop();
+      syncHandsButton(false, false);
       audio.setMuted(true);
       syncAudioButton(false);
     }
   }
 });
+
+// --- Webcam Hand Interaction Processing ---
+const handNDC = new THREE.Vector2();
+function processWebcamHands(trackedHands, dt) {
+  if (!trackedHands || trackedHands.length === 0) return;
+
+  // Two-hand pinch accelerates overclock compression & smooth camera inspection
+  if (trackedHands.length >= 2 && trackedHands[0].isPinched && trackedHands[1].isPinched) {
+    const spread = Math.hypot(
+      trackedHands[0].ndcX - trackedHands[1].ndcX,
+      trackedHands[0].ndcY - trackedHands[1].ndcY
+    );
+    targetDistance = THREE.MathUtils.clamp(6.4 - spread * 2.2, 2.8, 6.8);
+    scrubTargetWorld.copy(rig.specimenGroup.position);
+    scrubTargetActive = true;
+    scrubDecayTimer = 0.45;
+    const res = engine.scrubComputation(1.5, dt);
+    audio.playScrubTick(1.1, engine.state.convergence);
+    if (res.convergedNow) {
+      audio.playBreakthroughChord(engine.state.epochId);
+      burstSparks(rig.specimenGroup.position, 44, 1.35);
+      showPhrase(res.line, 4.6);
+    }
+    return;
+  }
+
+  for (const h of trackedHands) {
+    gazeTarget.set(h.ndcX, h.ndcY);
+    handNDC.set(h.ndcX, h.ndcY);
+    raycaster.setFromCamera(handNDC, camera);
+    const hits = raycaster.intersectObjects(rig.clickableMeshes, false);
+
+    if (hits.length > 0) {
+      const zone = hits[0].object.userData.zone;
+      if (h.pinchJustStarted) {
+        if (zone === 'visor') {
+          const line = engine.triggerVisorTap();
+          audio.playIrisShutter();
+          showPhrase(line, 4.8);
+        } else if (zone === 'specimen') {
+          const res = engine.triggerBreakthrough();
+          if (res.action === 'converged') {
+            audio.playBreakthroughChord(engine.state.epochId);
+            burstSparks(rig.specimenGroup.position, 44, 1.35);
+          } else {
+            audio.playEpochShift(engine.state.epochId);
+            burstSparks(rig.specimenGroup.position, 22, 0.85);
+          }
+          showPhrase(res.line, 4.5);
+        } else if (zone === 'orrery') {
+          const nextTempo = engine.cycleTempo();
+          syncTempoUI();
+          audio.playIrisShutter();
+          burstSparks(rig.orreryGroup.getWorldPosition(new THREE.Vector3()), 18, 0.75);
+          showPhrase(`Chest Orrery · Tempo shifted to ${nextTempo.label}`, 2.6);
+        }
+      } else if (zone === 'specimen') {
+        const speed = Math.hypot(h.vx, h.vy) / 280;
+        scrubTargetWorld.copy(hits[0].point);
+        scrubTargetActive = true;
+        scrubDecayTimer = 0.45;
+        if (speed > 0.08) {
+          const res = engine.scrubComputation(Math.min(2.0, speed * 1.1), dt);
+          audio.playScrubTick(speed, engine.state.convergence);
+          if (res.pruned) {
+            audio.playPruneClick();
+            burstSparks(scrubTargetWorld, 8, 0.65);
+          }
+          if (res.convergedNow) {
+            audio.playBreakthroughChord(engine.state.epochId);
+            burstSparks(rig.specimenGroup.position, 42, 1.3);
+            showPhrase(res.line, 4.6);
+          }
+        }
+      }
+    } else if (!h.isPinched) {
+      // Gentle exploratory camera parallax when gliding an open hand in space
+      targetAzimuth += (h.palmNdcX * 0.65 + DEFAULT_AZIMUTH - targetAzimuth) * Math.min(1, dt * 2.2);
+      targetElevation += (h.palmNdcY * 0.25 + DEFAULT_ELEVATION - targetElevation) * Math.min(1, dt * 2.2);
+    }
+  }
+}
 
 // --- Responsive Resize ---
 function handleResize() {
@@ -510,7 +645,12 @@ function animate(now) {
   lastTime = now;
   elapsed += dt;
 
-  // 1. Advance pure discovery engine
+  // 1. Advance pure discovery engine & poll optional webcam hand tracking
+  const ep = engine.getEpoch();
+  if (hands.active) {
+    const trackedHands = hands.update(dt, window.innerWidth, window.innerHeight, ep.accentHex);
+    processWebcamHands(trackedHands, dt);
+  }
   const events = engine.step(dt);
   if (events.pruned) {
     audio.playPruneClick();
@@ -535,7 +675,6 @@ function animate(now) {
   rig.update(dt, elapsed, engine.state, currentGaze, scrubTargetActive ? scrubTargetWorld : null);
 
   // 5. Update drifting golden atelier dust & sparks
-  const ep = engine.getEpoch();
   targetMoteColor.set(ep.accentHex);
   moteMat.color.lerp(targetMoteColor, Math.min(1, dt * 3));
   for (let i = 0; i < MOTE_COUNT; i++) {

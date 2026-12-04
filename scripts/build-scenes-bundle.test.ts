@@ -63,3 +63,27 @@ test('Arc String uses dedicated src/vision/handTracker.ts with original spec par
   assert.ok(trackerTs.includes('width: { ideal: 1280 }'));
   assert.ok(trackerTs.includes('height: { ideal: 720 }'));
 });
+
+test('every standalone 3D scene wires lazy webcam hand tracking, #btn-hands, lc:stop-sensors, and iframe camera permission', () => {
+  const root = process.cwd();
+  const standaloneScenes = ['rocky', 'yeti', 'stephenson', 'telomere'];
+
+  for (const id of standaloneScenes) {
+    const html = fs.readFileSync(path.join(root, 'public', id, 'index.html'), 'utf8');
+    const mainJs = fs.readFileSync(path.join(root, 'public', id, 'main.js'), 'utf8');
+    assert.ok(html.includes('id="btn-hands"'), `public/${id}/index.html must include circular #btn-hands toggle`);
+    assert.ok(html.includes('id="hand-overlay"'), `public/${id}/index.html must include #hand-overlay canvas`);
+    assert.ok(mainJs.includes('lc:stop-sensors'), `public/${id}/main.js must handle lc:stop-sensors teardown`);
+    assert.ok(mainJs.includes('hands.stop()'), `public/${id}/main.js must stop webcam tracks cleanly`);
+  }
+
+  const appTsx = fs.readFileSync(path.join(root, 'src/App.tsx'), 'utf8');
+  assert.ok(
+    appTsx.includes('allow="camera; autoplay"'),
+    'src/App.tsx must grant camera permission to all standalone scene iframes'
+  );
+  assert.ok(
+    !appTsx.includes("allow={isYetiScene || isTelomereScene ? 'camera; autoplay' : 'autoplay'}"),
+    'src/App.tsx must not restrict camera permission to only a subset of standalone scenes'
+  );
+});
