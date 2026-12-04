@@ -1,4 +1,4 @@
-export type LowCortisolSceneId = 'arc' | 'moss' | 'snow' | 'dog' | 'film' | 'rocky' | 'yeti' | 'stephenson';
+export type LowCortisolSceneId = 'arc' | 'moss' | 'snow' | 'dog' | 'film' | 'rocky' | 'yeti' | 'stephenson' | 'telomere';
 
 export type MotionTrackerStrategy = 'arc-custom' | 'engine-default' | 'pointer-only';
 
@@ -63,6 +63,12 @@ export const LOW_CORTISOL_SCENES: ReadonlyArray<SceneDescriptor> = [
     subtitle: 'Artificial General Engineer · rapid discovery engine',
     motionTracker: 'pointer-only',
   },
+  {
+    id: 'telomere',
+    name: 'Telomere',
+    subtitle: 'Cryo-EM T-loop · stretch DNA & dock shelterin',
+    motionTracker: 'pointer-only',
+  },
 ];
 
 export function getSceneById(id: LowCortisolSceneId): SceneDescriptor {
@@ -90,6 +96,16 @@ export function resolveSceneFromQuery(param: string | null | undefined): LowCort
     normalized === 'diamond-age'
   ) {
     return 'stephenson';
+  }
+  if (
+    normalized === 'telomere' ||
+    normalized === 'dna' ||
+    normalized === 't-loop' ||
+    normalized === 'shelterin' ||
+    normalized === 'telomerase' ||
+    normalized === 'chromosome'
+  ) {
+    return 'telomere';
   }
   return 'moss';
 }

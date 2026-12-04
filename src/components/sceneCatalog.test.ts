@@ -8,14 +8,15 @@ import {
   resolveSceneFromQuery,
 } from './sceneCatalog';
 
-test('LOW_CORTISOL_SCENES puts Moss & Pappus first and includes all eight scenes', () => {
+test('LOW_CORTISOL_SCENES puts Moss & Pappus first and includes all nine scenes', () => {
   const ids = LOW_CORTISOL_SCENES.map((s) => s.id);
-  assert.deepEqual(ids, ['moss', 'snow', 'dog', 'film', 'arc', 'rocky', 'yeti', 'stephenson']);
+  assert.deepEqual(ids, ['moss', 'snow', 'dog', 'film', 'arc', 'rocky', 'yeti', 'stephenson', 'telomere']);
   assert.equal(getSceneById('moss').name, 'Moss & Pappus');
   assert.equal(getSceneById('arc').name, 'Arc String');
   assert.equal(getSceneById('rocky').name, 'Rocky');
   assert.equal(getSceneById('yeti').name, 'Yeti & Bigfoot');
   assert.equal(getSceneById('stephenson').name, 'Stephenson Bot');
+  assert.equal(getSceneById('telomere').name, 'Telomere');
 });
 
 test('getNextSceneIndex wraps cleanly in both directions for keyboard listbox navigation', () => {
@@ -38,6 +39,9 @@ test('resolveSceneFromQuery maps URL aliases cleanly and defaults to moss', () =
   assert.equal(resolveSceneFromQuery('stephenson'), 'stephenson');
   assert.equal(resolveSceneFromQuery('neal'), 'stephenson');
   assert.equal(resolveSceneFromQuery('diamond-age'), 'stephenson');
+  assert.equal(resolveSceneFromQuery('telomere'), 'telomere');
+  assert.equal(resolveSceneFromQuery('dna'), 'telomere');
+  assert.equal(resolveSceneFromQuery('shelterin'), 'telomere');
   assert.equal(resolveSceneFromQuery(null), 'moss');
 });
 

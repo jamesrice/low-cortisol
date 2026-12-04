@@ -84,7 +84,11 @@ export default function App() {
     resolveSceneFromQuery(new URLSearchParams(window.location.search).get('demo'))
   );
   const initialRemoteDemoRef = useRef<string | null>(
-    activeScene === 'arc' || activeScene === 'rocky' || activeScene === 'yeti' || activeScene === 'stephenson'
+    activeScene === 'arc' ||
+      activeScene === 'rocky' ||
+      activeScene === 'yeti' ||
+      activeScene === 'stephenson' ||
+      activeScene === 'telomere'
       ? null
       : (getSceneById(activeScene).liveDemoParam ?? 'moss')
   );
@@ -137,7 +141,13 @@ export default function App() {
   const handleSelectScene = useCallback(
     (next: LowCortisolSceneId) => {
       activeSceneRef.current = next;
-      if (next === 'arc' || next === 'rocky' || next === 'yeti' || next === 'stephenson') {
+      if (
+        next === 'arc' ||
+        next === 'rocky' ||
+        next === 'yeti' ||
+        next === 'stephenson' ||
+        next === 'telomere'
+      ) {
         // Explicitly stop any active webcam / mic / audio streams inside the outgoing iframe before unmount
         remoteIframeRef.current?.contentWindow?.postMessage(
           { type: 'lc:stop-sensors' },
@@ -201,7 +211,7 @@ export default function App() {
     paletteRef.current = palette;
     const body = document.body;
     body.classList.remove('theme-violet', 'theme-cyan', 'theme-amber', 'theme-spectrum');
-    if (activeScene === 'snow' || activeScene === 'yeti') {
+    if (activeScene === 'snow' || activeScene === 'yeti' || activeScene === 'telomere') {
       body.classList.add('theme-cyan');
     } else if (activeScene === 'dog' || activeScene === 'rocky' || activeScene === 'stephenson') {
       body.classList.add('theme-amber');
@@ -834,7 +844,8 @@ export default function App() {
   const isRockyScene = activeScene === 'rocky';
   const isYetiScene = activeScene === 'yeti';
   const isStephensonScene = activeScene === 'stephenson';
-  const isStandaloneIframeScene = isRockyScene || isYetiScene || isStephensonScene;
+  const isTelomereScene = activeScene === 'telomere';
+  const isStandaloneIframeScene = isRockyScene || isYetiScene || isStephensonScene || isTelomereScene;
 
   return (
     <main
@@ -902,26 +913,38 @@ export default function App() {
                 ? 'low-cortisol-yeti'
                 : isStephensonScene
                   ? 'low-cortisol-stephenson'
-                  : 'low-cortisol-rocky'
+                  : isTelomereScene
+                    ? 'low-cortisol-telomere'
+                    : 'low-cortisol-rocky'
             }
             title={
               isYetiScene
                 ? 'Yeti & Bigfoot — Low Cortisol'
                 : isStephensonScene
                   ? 'Stephenson Bot — Low Cortisol'
-                  : 'Rocky — Low Cortisol'
+                  : isTelomereScene
+                    ? 'Telomere — Low Cortisol'
+                    : 'Rocky — Low Cortisol'
             }
             src={
               isYetiScene
                 ? '/yeti/index.html'
                 : isStephensonScene
                   ? '/stephenson/index.html'
-                  : '/rocky/index.html'
+                  : isTelomereScene
+                    ? '/telomere/index.html'
+                    : '/rocky/index.html'
             }
             className={`fixed inset-0 w-full h-full border-0 ${
-              isYetiScene ? 'bg-[#0c1118]' : isStephensonScene ? 'bg-[#0f0d0c]' : 'bg-[#131110]'
+              isYetiScene
+                ? 'bg-[#0c1118]'
+                : isStephensonScene
+                  ? 'bg-[#0f0d0c]'
+                  : isTelomereScene
+                    ? 'bg-[#040913]'
+                    : 'bg-[#131110]'
             }`}
-            allow={isYetiScene ? 'camera; autoplay' : 'autoplay'}
+            allow={isYetiScene || isTelomereScene ? 'camera; autoplay' : 'autoplay'}
           />
           <aside
             aria-label="Scene navigation"
