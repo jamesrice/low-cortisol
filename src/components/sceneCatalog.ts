@@ -1,4 +1,4 @@
-export type LowCortisolSceneId = 'arc' | 'moss' | 'snow' | 'dog' | 'film' | 'rocky' | 'yeti' | 'stephenson' | 'telomere';
+export type LowCortisolSceneId = 'arc' | 'moss' | 'snow' | 'dog' | 'film' | 'rocky' | 'yeti' | 'stephenson' | 'telomere' | 'eagle';
 
 export type MotionTrackerStrategy = 'arc-custom' | 'engine-default' | 'standalone-hands';
 
@@ -69,6 +69,12 @@ export const LOW_CORTISOL_SCENES: ReadonlyArray<SceneDescriptor> = [
     subtitle: 'Cryo-EM T-loop · stretch DNA & dock shelterin',
     motionTracker: 'standalone-hands',
   },
+  {
+    id: 'eagle',
+    name: 'Winter Eagle',
+    subtitle: 'Birch canopy glide · bend the wind, never force',
+    motionTracker: 'standalone-hands',
+  },
 ];
 
 export function getSceneById(id: LowCortisolSceneId): SceneDescriptor {
@@ -106,6 +112,17 @@ export function resolveSceneFromQuery(param: string | null | undefined): LowCort
     normalized === 'chromosome'
   ) {
     return 'telomere';
+  }
+  if (
+    normalized === 'eagle' ||
+    normalized === 'winter-eagle' ||
+    normalized === 'canopy' ||
+    normalized === 'soar' ||
+    normalized === 'hawk' ||
+    normalized === 'raptor' ||
+    normalized === 'bird'
+  ) {
+    return 'eagle';
   }
   return 'moss';
 }

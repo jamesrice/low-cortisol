@@ -8,15 +8,16 @@ import {
   resolveSceneFromQuery,
 } from './sceneCatalog';
 
-test('LOW_CORTISOL_SCENES puts Moss & Pappus first and includes all nine scenes', () => {
+test('LOW_CORTISOL_SCENES puts Moss & Pappus first and includes all ten scenes', () => {
   const ids = LOW_CORTISOL_SCENES.map((s) => s.id);
-  assert.deepEqual(ids, ['moss', 'snow', 'dog', 'film', 'arc', 'rocky', 'yeti', 'stephenson', 'telomere']);
+  assert.deepEqual(ids, ['moss', 'snow', 'dog', 'film', 'arc', 'rocky', 'yeti', 'stephenson', 'telomere', 'eagle']);
   assert.equal(getSceneById('moss').name, 'Moss & Pappus');
   assert.equal(getSceneById('arc').name, 'Arc String');
   assert.equal(getSceneById('rocky').name, 'Rocky');
   assert.equal(getSceneById('yeti').name, 'Yeti & Bigfoot');
   assert.equal(getSceneById('stephenson').name, 'Stephenson Bot');
   assert.equal(getSceneById('telomere').name, 'Telomere');
+  assert.equal(getSceneById('eagle').name, 'Winter Eagle');
 });
 
 test('getNextSceneIndex wraps cleanly in both directions for keyboard listbox navigation', () => {
@@ -42,6 +43,9 @@ test('resolveSceneFromQuery maps URL aliases cleanly and defaults to moss', () =
   assert.equal(resolveSceneFromQuery('telomere'), 'telomere');
   assert.equal(resolveSceneFromQuery('dna'), 'telomere');
   assert.equal(resolveSceneFromQuery('shelterin'), 'telomere');
+  assert.equal(resolveSceneFromQuery('eagle'), 'eagle');
+  assert.equal(resolveSceneFromQuery('canopy'), 'eagle');
+  assert.equal(resolveSceneFromQuery('winter-eagle'), 'eagle');
   assert.equal(resolveSceneFromQuery(null), 'moss');
 });
 

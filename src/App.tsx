@@ -88,7 +88,8 @@ export default function App() {
       activeScene === 'rocky' ||
       activeScene === 'yeti' ||
       activeScene === 'stephenson' ||
-      activeScene === 'telomere'
+      activeScene === 'telomere' ||
+      activeScene === 'eagle'
       ? null
       : (getSceneById(activeScene).liveDemoParam ?? 'moss')
   );
@@ -146,7 +147,8 @@ export default function App() {
         next === 'rocky' ||
         next === 'yeti' ||
         next === 'stephenson' ||
-        next === 'telomere'
+        next === 'telomere' ||
+        next === 'eagle'
       ) {
         // Explicitly stop any active webcam / mic / audio streams inside the outgoing iframe before unmount
         remoteIframeRef.current?.contentWindow?.postMessage(
@@ -211,7 +213,7 @@ export default function App() {
     paletteRef.current = palette;
     const body = document.body;
     body.classList.remove('theme-violet', 'theme-cyan', 'theme-amber', 'theme-spectrum');
-    if (activeScene === 'snow' || activeScene === 'yeti' || activeScene === 'telomere') {
+    if (activeScene === 'snow' || activeScene === 'yeti' || activeScene === 'telomere' || activeScene === 'eagle') {
       body.classList.add('theme-cyan');
     } else if (activeScene === 'dog' || activeScene === 'rocky' || activeScene === 'stephenson') {
       body.classList.add('theme-amber');
@@ -845,7 +847,9 @@ export default function App() {
   const isYetiScene = activeScene === 'yeti';
   const isStephensonScene = activeScene === 'stephenson';
   const isTelomereScene = activeScene === 'telomere';
-  const isStandaloneIframeScene = isRockyScene || isYetiScene || isStephensonScene || isTelomereScene;
+  const isEagleScene = activeScene === 'eagle';
+  const isStandaloneIframeScene =
+    isRockyScene || isYetiScene || isStephensonScene || isTelomereScene || isEagleScene;
 
   return (
     <main
@@ -915,7 +919,9 @@ export default function App() {
                   ? 'low-cortisol-stephenson'
                   : isTelomereScene
                     ? 'low-cortisol-telomere'
-                    : 'low-cortisol-rocky'
+                    : isEagleScene
+                      ? 'low-cortisol-eagle'
+                      : 'low-cortisol-rocky'
             }
             title={
               isYetiScene
@@ -924,7 +930,9 @@ export default function App() {
                   ? 'Stephenson Bot — Low Cortisol'
                   : isTelomereScene
                     ? 'Telomere — Low Cortisol'
-                    : 'Rocky — Low Cortisol'
+                    : isEagleScene
+                      ? 'Winter Eagle — Low Cortisol'
+                      : 'Rocky — Low Cortisol'
             }
             src={
               isYetiScene
@@ -933,7 +941,9 @@ export default function App() {
                   ? '/stephenson/index.html'
                   : isTelomereScene
                     ? '/telomere/index.html'
-                    : '/rocky/index.html'
+                    : isEagleScene
+                      ? '/eagle/index.html'
+                      : '/rocky/index.html'
             }
             className={`fixed inset-0 w-full h-full border-0 ${
               isYetiScene
@@ -942,7 +952,9 @@ export default function App() {
                   ? 'bg-[#0f0d0c]'
                   : isTelomereScene
                     ? 'bg-[#040913]'
-                    : 'bg-[#131110]'
+                    : isEagleScene
+                      ? 'bg-[#6e7e8a]'
+                      : 'bg-[#131110]'
             }`}
             allow="camera; autoplay"
           />

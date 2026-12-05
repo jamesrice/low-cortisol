@@ -66,7 +66,7 @@ test('Arc String uses dedicated src/vision/handTracker.ts with original spec par
 
 test('every standalone 3D scene wires lazy webcam hand tracking, #btn-hands, lc:stop-sensors, and iframe camera permission', () => {
   const root = process.cwd();
-  const standaloneScenes = ['rocky', 'yeti', 'stephenson', 'telomere'];
+  const standaloneScenes = ['rocky', 'yeti', 'stephenson', 'telomere', 'eagle'];
 
   for (const id of standaloneScenes) {
     const html = fs.readFileSync(path.join(root, 'public', id, 'index.html'), 'utf8');

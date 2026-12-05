@@ -1,0 +1,432 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Winter Eagle — Low Cortisol</title>
+    <style>
+      :root {
+        --bg: #7b8b96;
+        --glass: rgba(16, 23, 30, 0.72);
+        --glass-border: rgba(214, 230, 240, 0.22);
+        --text: rgba(242, 247, 251, 0.95);
+        --muted: rgba(196, 212, 224, 0.74);
+        --accent: #cde4f5;
+        --accent-soft: rgba(205, 228, 245, 0.2);
+        --accent-hover: rgba(205, 228, 245, 0.14);
+        --accent-border: rgba(205, 228, 245, 0.48);
+        --accent-ink: #0f1922;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        background: var(--bg);
+        color: var(--text);
+        font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Roboto, sans-serif;
+        -webkit-font-smoothing: antialiased;
+        user-select: none;
+      }
+
+      #eagle-canvas {
+        display: block;
+        width: 100vw;
+        height: 100vh;
+        cursor: grab;
+        touch-action: none;
+      }
+
+      #eagle-canvas:active {
+        cursor: grabbing;
+      }
+
+      /* Subtle cinematic lens vignette echoing winter woodland photography */
+      #vignette-layer {
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+        z-index: 6;
+        background: radial-gradient(
+          ellipse 78% 72% at 52% 44%,
+          rgba(12, 18, 24, 0) 48%,
+          rgba(12, 18, 24, 0.24) 80%,
+          rgba(10, 15, 20, 0.56) 100%
+        );
+      }
+
+      #hand-overlay {
+        position: fixed;
+        inset: 0;
+        width: 100vw;
+        height: 100vh;
+        pointer-events: none;
+        z-index: 12;
+      }
+
+      #standalone-bar {
+        position: fixed;
+        top: 16px;
+        left: 16px;
+        z-index: 20;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        padding: 4px;
+        border-radius: 12px;
+        background: var(--glass);
+        border: 1px solid var(--glass-border);
+        backdrop-filter: blur(16px);
+        -webkit-backdrop-filter: blur(16px);
+      }
+
+      body.embedded #standalone-bar {
+        display: none;
+      }
+
+      .standalone-title {
+        padding: 0 8px;
+        font-size: 13px;
+        font-weight: 600;
+        color: var(--text);
+      }
+
+      /* Upper-right sensory icon dock matching Low Cortisol spec */
+      .sensory-dock {
+        position: fixed;
+        top: max(16px, env(safe-area-inset-top));
+        right: max(16px, env(safe-area-inset-right));
+        z-index: 20;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        pointer-events: none;
+      }
+
+      .sensory-btn {
+        position: relative;
+        pointer-events: auto;
+        appearance: none;
+        width: 40px;
+        height: 40px;
+        padding: 0;
+        border-radius: 50%;
+        border: 1px solid var(--glass-border);
+        background: var(--glass);
+        backdrop-filter: blur(14px);
+        -webkit-backdrop-filter: blur(14px);
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.32);
+        color: var(--muted);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        touch-action: manipulation;
+        transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease, transform 0.16s ease;
+      }
+
+      .sensory-btn svg {
+        width: 18px;
+        height: 18px;
+        stroke: currentColor;
+        fill: none;
+        stroke-width: 1.75;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        pointer-events: none;
+      }
+
+      .sensory-btn:hover {
+        color: var(--text);
+        border-color: var(--accent-border);
+        background: var(--accent-hover);
+      }
+
+      .sensory-btn:active {
+        transform: scale(0.95);
+      }
+
+      .sensory-btn.is-active {
+        color: var(--accent-ink);
+        border-color: var(--accent);
+        background: var(--accent);
+      }
+
+      .sensory-btn.is-loading {
+        opacity: 0.72;
+      }
+
+      .sensory-btn .icon-on {
+        display: none;
+      }
+
+      .sensory-btn.is-active .icon-off {
+        display: none;
+      }
+
+      .sensory-btn.is-active .icon-on {
+        display: block;
+      }
+
+      /* Collapsible Upper-Left Controls Drawer */
+      #controls-panel {
+        position: fixed;
+        top: 64px;
+        left: 16px;
+        width: min(272px, calc(100vw - 32px));
+        max-height: calc(100vh - 84px);
+        overflow-y: auto;
+        z-index: 18;
+        padding: 14px;
+        border-radius: 14px;
+        background: var(--glass);
+        border: 1px solid var(--glass-border);
+        backdrop-filter: blur(18px);
+        -webkit-backdrop-filter: blur(18px);
+        box-shadow: 0 12px 32px rgba(0, 0, 0, 0.38);
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        opacity: 0;
+        transform: translateY(-6px);
+        pointer-events: none;
+        transition: opacity 160ms ease, transform 160ms ease;
+      }
+
+      #controls-panel.open {
+        opacity: 1;
+        transform: translateY(0);
+        pointer-events: auto;
+      }
+
+      .section-label {
+        font-size: 12px;
+        font-weight: 500;
+        color: var(--muted);
+        margin-bottom: 6px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 8px;
+      }
+
+      #flight-label {
+        color: var(--text);
+        font-weight: 500;
+        text-align: right;
+      }
+
+      .lift-meter {
+        height: 6px;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.1);
+        overflow: hidden;
+      }
+
+      #lift-fill {
+        height: 100%;
+        width: 56%;
+        border-radius: 999px;
+        background: var(--accent);
+        transition: width 220ms ease;
+      }
+
+      .segmented-3 {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 5px;
+      }
+
+      .action-stack {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 6px;
+      }
+
+      .panel-btn {
+        appearance: none;
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        background: rgba(255, 255, 255, 0.05);
+        color: var(--text);
+        border-radius: 9px;
+        padding: 7.5px 8px;
+        font-size: 12px;
+        font-weight: 500;
+        cursor: pointer;
+        transition: background 140ms ease, border-color 140ms ease, transform 110ms ease;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        white-space: nowrap;
+      }
+
+      .panel-btn:hover {
+        background: rgba(255, 255, 255, 0.1);
+        border-color: var(--accent-border);
+      }
+
+      .panel-btn:active {
+        transform: scale(0.98);
+      }
+
+      .panel-btn.active {
+        background: var(--accent-soft);
+        border-color: var(--accent-border);
+        color: var(--accent);
+      }
+
+      .panel-btn.full {
+        grid-column: 1 / -1;
+      }
+
+      .panel-note {
+        margin: 0;
+        font-size: 12.5px;
+        line-height: 1.48;
+        color: var(--muted);
+        padding-top: 8px;
+        border-top: 1px solid rgba(255, 255, 255, 0.08);
+      }
+
+      #phrase-pill {
+        position: fixed;
+        bottom: max(22px, env(safe-area-inset-bottom));
+        left: 50%;
+        transform: translateX(-50%) translateY(6px);
+        max-width: calc(100vw - 32px);
+        text-align: center;
+        padding: 7px 14px;
+        border-radius: 999px;
+        background: var(--glass);
+        border: 1px solid var(--accent-border);
+        backdrop-filter: blur(14px);
+        -webkit-backdrop-filter: blur(14px);
+        font-size: 12.5px;
+        font-weight: 500;
+        color: var(--text);
+        opacity: 0;
+        transition: opacity 220ms ease, transform 220ms ease;
+        pointer-events: none;
+        z-index: 15;
+      }
+
+      #phrase-pill.visible {
+        opacity: 1;
+        transform: translateX(-50%) translateY(0);
+      }
+
+      @media (pointer: coarse) {
+        .sensory-btn {
+          width: 44px;
+          height: 44px;
+        }
+      }
+
+      @media (max-width: 600px) {
+        .sensory-dock {
+          top: calc(max(16px, env(safe-area-inset-top)) + 56px);
+          right: 10px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="eagle-canvas"></canvas>
+    <div id="vignette-layer" aria-hidden="true"></div>
+    <canvas id="hand-overlay" aria-hidden="true"></canvas>
+
+    <div id="standalone-bar">
+      <span class="standalone-title">Winter Eagle</span>
+      <button id="btn-standalone-controls" type="button" class="panel-btn">Controls</button>
+    </div>
+
+    <div class="sensory-dock" aria-label="Hand tracking and audio controls">
+      <button
+        id="btn-hands"
+        class="sensory-btn"
+        type="button"
+        aria-pressed="false"
+        aria-label="Toggle webcam hand piloting"
+        title="Webcam Wingspan Pilot (Off)"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M18 11V6a1.5 1.5 0 0 0-3 0v4" />
+          <path d="M15 10V4.5a1.5 1.5 0 0 0-3 0V10" />
+          <path d="M12 10V5.5a1.5 1.5 0 0 0-3 0V12" />
+          <path d="M9 12V8.5a1.5 1.5 0 0 0-3 0V15a6 6 0 0 0 6 6h2a6 6 0 0 0 6-6v-3a1.5 1.5 0 0 0-3 0" />
+        </svg>
+      </button>
+
+      <button
+        id="btn-audio"
+        class="sensory-btn"
+        type="button"
+        aria-pressed="false"
+        aria-label="Toggle winter wind audio"
+        title="Canopy Wind Audio (Muted)"
+      >
+        <svg class="icon-off" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M11 5 6 9H3v6h3l5 4V5Z" />
+          <path d="M22 9.5 17 14.5" />
+          <path d="M17 9.5 22 14.5" />
+        </svg>
+        <svg class="icon-on" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M11 5 6 9H3v6h3l5 4V5Z" />
+          <path d="M15.5 8.8a4.8 4.8 0 0 1 0 6.4" />
+          <path d="M18.6 6a8.8 8.8 0 0 1 0 12" />
+        </svg>
+      </button>
+    </div>
+
+    <aside id="controls-panel" aria-label="Winter Eagle controls">
+      <div>
+        <div class="section-label">
+          <span>Flight</span>
+          <span id="flight-label">Soaring · silent canopy drift</span>
+        </div>
+        <div class="lift-meter"><div id="lift-fill"></div></div>
+      </div>
+
+      <div>
+        <div class="section-label">Atmosphere</div>
+        <div class="segmented-3">
+          <button id="btn-atmo-mist" type="button" class="panel-btn active">Birch Mist</button>
+          <button id="btn-atmo-thaw" type="button" class="panel-btn">Golden Thaw</button>
+          <button id="btn-atmo-dusk" type="button" class="panel-btn">Blue Dusk</button>
+        </div>
+      </div>
+
+      <div>
+        <div class="section-label">Guidance Feel</div>
+        <div class="segmented-3">
+          <button id="btn-feel-free" type="button" class="panel-btn">Free Spirit</button>
+          <button id="btn-feel-balanced" type="button" class="panel-btn active">Balanced</button>
+          <button id="btn-feel-attentive" type="button" class="panel-btn">Attentive</button>
+        </div>
+      </div>
+
+      <div>
+        <div class="section-label">Wind Currents</div>
+        <div class="action-stack">
+          <button id="btn-thermal" type="button" class="panel-btn">Thermal Lift</button>
+          <button id="btn-recenter" type="button" class="panel-btn">Center Nave</button>
+        </div>
+      </div>
+
+      <p class="panel-note">
+        Touch &amp; hold (or guide with one or two webcam hands) to bend the wind. The eagle looks first, then banks into your direction at its own unhurried pace. Pinch to zoom.
+      </p>
+    </aside>
+
+    <div id="phrase-pill"></div>
+
+    <script type="module" src="./main.js"></script>
+  </body>
+</html>

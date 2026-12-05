@@ -10,7 +10,7 @@
     "build:cloudflare": "npm run build",
     "deploy:cloudflare": "npm run build && npx wrangler deploy",
     "preview": "vite preview",
-    "test": "tsx --test src/physics/electricString.test.ts src/components/sceneCatalog.test.ts src/renderer/canvasRenderer.test.ts scripts/build-scenes-bundle.test.ts scripts/rocky-stability.test.ts scripts/yeti-mood.test.ts scripts/stephenson-discovery.test.ts scripts/telomere-sim.test.ts",
+    "test": "tsx --test src/physics/electricString.test.ts src/components/sceneCatalog.test.ts src/renderer/canvasRenderer.test.ts scripts/build-scenes-bundle.test.ts scripts/rocky-stability.test.ts scripts/yeti-mood.test.ts scripts/stephenson-discovery.test.ts scripts/telomere-sim.test.ts scripts/eagle-flight.test.ts",
     "lint": "tsc --noEmit",
     "clean": "rm -rf dist"
   },
