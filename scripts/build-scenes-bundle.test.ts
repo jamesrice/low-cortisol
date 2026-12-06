@@ -77,10 +77,25 @@ test('every standalone 3D scene wires lazy webcam hand tracking, #btn-hands, lc:
     assert.ok(mainJs.includes('hands.stop()'), `public/${id}/main.js must stop webcam tracks cleanly`);
   }
 
+  const mirrorHtml = fs.readFileSync(path.join(root, 'public', 'mirror', 'index.html'), 'utf8');
+  const mirrorMain = fs.readFileSync(path.join(root, 'public', 'mirror', 'main.js'), 'utf8');
+  assert.ok(mirrorHtml.includes('id="btn-camera"'), 'public/mirror/index.html must include #btn-camera toggle');
+  assert.ok(mirrorHtml.includes('id="btn-mic"'), 'public/mirror/index.html must include #btn-mic toggle');
+  assert.ok(mirrorMain.includes('lc:stop-sensors'), 'public/mirror/main.js must handle lc:stop-sensors teardown');
+  assert.ok(mirrorMain.includes('sensors.stopAll()'), 'public/mirror/main.js must stop camera & mic tracks cleanly');
+
+  const bonfireHtml = fs.readFileSync(path.join(root, 'public', 'bonfire', 'index.html'), 'utf8');
+  const bonfireMain = fs.readFileSync(path.join(root, 'public', 'bonfire', 'main.js'), 'utf8');
+  assert.ok(bonfireHtml.includes('id="btn-hands"'), 'public/bonfire/index.html must include #btn-hands toggle');
+  assert.ok(bonfireHtml.includes('id="btn-mic"'), 'public/bonfire/index.html must include #btn-mic toggle');
+  assert.ok(bonfireHtml.includes('id="btn-audio"'), 'public/bonfire/index.html must include #btn-audio toggle');
+  assert.ok(bonfireMain.includes('lc:stop-sensors'), 'public/bonfire/main.js must handle lc:stop-sensors teardown');
+  assert.ok(bonfireMain.includes('sensors.stopAll()'), 'public/bonfire/main.js must stop camera & mic tracks cleanly');
+
   const appTsx = fs.readFileSync(path.join(root, 'src/App.tsx'), 'utf8');
   assert.ok(
-    appTsx.includes('allow="camera; autoplay"'),
-    'src/App.tsx must grant camera permission to all standalone scene iframes'
+    appTsx.includes('allow="camera; microphone; autoplay"'),
+    'src/App.tsx must grant camera & microphone permission to all standalone scene iframes'
   );
   assert.ok(
     !appTsx.includes("allow={isYetiScene || isTelomereScene ? 'camera; autoplay' : 'autoplay'}"),

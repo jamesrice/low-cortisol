@@ -1,4 +1,16 @@
-export type LowCortisolSceneId = 'arc' | 'moss' | 'snow' | 'dog' | 'film' | 'rocky' | 'yeti' | 'stephenson' | 'telomere' | 'eagle';
+export type LowCortisolSceneId =
+  | 'arc'
+  | 'moss'
+  | 'snow'
+  | 'dog'
+  | 'film'
+  | 'rocky'
+  | 'yeti'
+  | 'stephenson'
+  | 'telomere'
+  | 'eagle'
+  | 'mirror'
+  | 'bonfire';
 
 export type MotionTrackerStrategy = 'arc-custom' | 'engine-default' | 'standalone-hands';
 
@@ -75,6 +87,18 @@ export const LOW_CORTISOL_SCENES: ReadonlyArray<SceneDescriptor> = [
     subtitle: 'Birch canopy glide · bend the wind, never force',
     motionTracker: 'standalone-hands',
   },
+  {
+    id: 'mirror',
+    name: 'Fogged Mirror',
+    subtitle: 'Breath steam, hand wipe & Gemini Neon Glass',
+    motionTracker: 'standalone-hands',
+  },
+  {
+    id: 'bonfire',
+    name: 'Bonfire',
+    subtitle: 'Living hearth · blow to stoke coals & stir sparks',
+    motionTracker: 'standalone-hands',
+  },
 ];
 
 export function getSceneById(id: LowCortisolSceneId): SceneDescriptor {
@@ -123,6 +147,29 @@ export function resolveSceneFromQuery(param: string | null | undefined): LowCort
     normalized === 'bird'
   ) {
     return 'eagle';
+  }
+  if (
+    normalized === 'mirror' ||
+    normalized === 'fogged-mirror' ||
+    normalized === 'fog' ||
+    normalized === 'steam' ||
+    normalized === 'bathroom' ||
+    normalized === 'vcam' ||
+    normalized === 'glass' ||
+    normalized === 'neon-glass'
+  ) {
+    return 'mirror';
+  }
+  if (
+    normalized === 'bonfire' ||
+    normalized === 'fire' ||
+    normalized === 'campfire' ||
+    normalized === 'hearth' ||
+    normalized === 'flames' ||
+    normalized === 'embers' ||
+    normalized === 'yule'
+  ) {
+    return 'bonfire';
   }
   return 'moss';
 }

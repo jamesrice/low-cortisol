@@ -1,0 +1,607 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Fogged Mirror — Low Cortisol</title>
+    <style>
+      :root {
+        --bg: #080d14;
+        --glass: rgba(10, 17, 27, 0.76);
+        --glass-border: rgba(154, 218, 255, 0.2);
+        --text: rgba(238, 247, 255, 0.95);
+        --muted: rgba(176, 206, 232, 0.72);
+        --accent: #52e3ff;
+        --accent-soft: rgba(82, 227, 255, 0.18);
+        --accent-hover: rgba(82, 227, 255, 0.14);
+        --accent-border: rgba(82, 227, 255, 0.48);
+        --accent-ink: #04131c;
+        --neon-pink: #ff5ad6;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        background: var(--bg);
+        color: var(--text);
+        font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Roboto, sans-serif;
+        -webkit-font-smoothing: antialiased;
+        user-select: none;
+      }
+
+      #mirror-canvas {
+        position: fixed;
+        inset: 0;
+        display: block;
+        width: 100vw;
+        height: 100vh;
+        cursor: crosshair;
+        touch-action: none;
+      }
+
+      #neon-overlay,
+      #sensor-overlay {
+        position: fixed;
+        inset: 0;
+        width: 100vw;
+        height: 100vh;
+        pointer-events: none;
+      }
+
+      #neon-overlay {
+        z-index: 6;
+      }
+
+      #sensor-overlay {
+        z-index: 8;
+      }
+
+      /* Virtual Camera Broadcast Clean Mode (?vcam=1 or V key): hides ALL chrome for OBS capture */
+      body.vcam-clean #standalone-bar,
+      body.vcam-clean .sensory-dock,
+      body.vcam-clean #controls-panel,
+      body.vcam-clean #phrase-pill,
+      body.vcam-clean #sensor-overlay {
+        opacity: 0 !important;
+        pointer-events: none !important;
+        visibility: hidden !important;
+      }
+
+      #standalone-bar {
+        position: fixed;
+        top: 16px;
+        left: 16px;
+        z-index: 20;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        padding: 4px;
+        border-radius: 12px;
+        background: var(--glass);
+        border: 1px solid var(--glass-border);
+        backdrop-filter: blur(16px);
+        -webkit-backdrop-filter: blur(16px);
+      }
+
+      body.embedded #standalone-bar {
+        display: none;
+      }
+
+      .standalone-title {
+        padding: 0 8px;
+        font-size: 13px;
+        font-weight: 600;
+        color: var(--text);
+      }
+
+      .bar-btn {
+        appearance: none;
+        border: none;
+        border-radius: 8px;
+        padding: 6px 10px;
+        font-size: 12px;
+        font-weight: 500;
+        color: var(--muted);
+        background: transparent;
+        cursor: pointer;
+        transition: background 0.15s ease, color 0.15s ease;
+      }
+
+      .bar-btn:hover,
+      .bar-btn.is-active {
+        color: var(--accent);
+        background: var(--accent-soft);
+      }
+
+      /* Upper-right circular icon sensory dock */
+      .sensory-dock {
+        position: fixed;
+        top: max(16px, env(safe-area-inset-top));
+        right: max(16px, env(safe-area-inset-right));
+        z-index: 20;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        pointer-events: none;
+        transition: opacity 0.2s ease;
+      }
+
+      .sensory-btn {
+        position: relative;
+        pointer-events: auto;
+        appearance: none;
+        width: 40px;
+        height: 40px;
+        padding: 0;
+        border-radius: 50%;
+        border: 1px solid var(--glass-border);
+        background: var(--glass);
+        backdrop-filter: blur(14px);
+        -webkit-backdrop-filter: blur(14px);
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+        color: var(--muted);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        touch-action: manipulation;
+        transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease, transform 0.16s ease;
+      }
+
+      .sensory-btn svg {
+        width: 18px;
+        height: 18px;
+        stroke: currentColor;
+        fill: none;
+        stroke-width: 1.75;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        pointer-events: none;
+      }
+
+      .sensory-btn:hover {
+        color: var(--text);
+        border-color: var(--accent-border);
+        background: var(--accent-hover);
+      }
+
+      .sensory-btn:active {
+        transform: scale(0.95);
+      }
+
+      .sensory-btn.is-active {
+        color: var(--accent-ink);
+        border-color: var(--accent);
+        background: var(--accent);
+      }
+
+      .sensory-btn.is-neon {
+        color: #fff;
+        border-color: rgba(255, 90, 214, 0.7);
+        background: linear-gradient(135deg, rgba(82, 227, 255, 0.9), rgba(255, 90, 214, 0.88));
+        box-shadow: 0 0 22px rgba(82, 227, 255, 0.45);
+      }
+
+      .sensory-btn.is-loading {
+        opacity: 0.72;
+        animation: pulseGlow 1.1s ease-in-out infinite;
+      }
+
+      @keyframes pulseGlow {
+        0%,
+        100% {
+          box-shadow: 0 0 0 0 rgba(82, 227, 255, 0.45);
+        }
+        50% {
+          box-shadow: 0 0 0 8px rgba(82, 227, 255, 0);
+        }
+      }
+
+      .sensory-btn .icon-on {
+        display: none;
+      }
+
+      .sensory-btn.is-active .icon-off {
+        display: none;
+      }
+
+      .sensory-btn.is-active .icon-on {
+        display: block;
+      }
+
+      /* Collapsible Upper-Left Controls Drawer */
+      #controls-panel {
+        position: fixed;
+        top: 64px;
+        left: 16px;
+        z-index: 25;
+        width: min(296px, calc(100vw - 32px));
+        max-height: calc(100vh - 90px);
+        overflow-y: auto;
+        padding: 14px;
+        border-radius: 16px;
+        background: var(--glass);
+        border: 1px solid var(--glass-border);
+        backdrop-filter: blur(20px);
+        -webkit-backdrop-filter: blur(20px);
+        box-shadow: 0 20px 50px rgba(0, 0, 0, 0.48);
+        display: none;
+        flex-direction: column;
+        gap: 12px;
+      }
+
+      #controls-panel.is-open {
+        display: flex;
+      }
+
+      .panel-section {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        padding-bottom: 10px;
+        border-bottom: 1px solid rgba(154, 218, 255, 0.12);
+      }
+
+      .panel-section:last-child {
+        padding-bottom: 0;
+        border-bottom: none;
+      }
+
+      .section-label {
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--accent);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+      }
+
+      .btn-row {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 6px;
+      }
+
+      .ctrl-btn {
+        appearance: none;
+        border: 1px solid var(--glass-border);
+        background: rgba(255, 255, 255, 0.04);
+        color: var(--text);
+        border-radius: 9px;
+        padding: 7px 10px;
+        font-size: 12px;
+        font-weight: 500;
+        cursor: pointer;
+        transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+      }
+
+      .ctrl-btn:hover {
+        border-color: var(--accent-border);
+        background: var(--accent-hover);
+      }
+
+      .ctrl-btn.is-active {
+        background: var(--accent-soft);
+        border-color: var(--accent);
+        color: var(--accent);
+        font-weight: 600;
+      }
+
+      .ctrl-btn.primary {
+        background: linear-gradient(135deg, rgba(82, 227, 255, 0.25), rgba(255, 90, 214, 0.22));
+        border-color: rgba(82, 227, 255, 0.55);
+        color: #eefbff;
+        font-weight: 600;
+      }
+
+      .ctrl-btn.primary:hover {
+        background: linear-gradient(135deg, rgba(82, 227, 255, 0.36), rgba(255, 90, 214, 0.34));
+      }
+
+      .slider-row {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+      }
+
+      .slider-head {
+        display: flex;
+        justify-content: space-between;
+        font-size: 11px;
+        color: var(--muted);
+      }
+
+      input[type='range'] {
+        width: 100%;
+        accent-color: var(--accent);
+        cursor: pointer;
+      }
+
+      .toggle-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        font-size: 12px;
+        color: var(--text);
+        cursor: pointer;
+      }
+
+      .toggle-row input {
+        accent-color: var(--accent);
+        cursor: pointer;
+      }
+
+      .ctrl-input,
+      .ctrl-select {
+        width: 100%;
+        border: 1px solid var(--glass-border);
+        border-radius: 8px;
+        background: rgba(4, 10, 18, 0.72);
+        color: var(--text);
+        padding: 7px 9px;
+        font-size: 12px;
+        outline: none;
+        user-select: text;
+      }
+
+      .ctrl-input:focus,
+      .ctrl-select:focus {
+        border-color: var(--accent);
+      }
+
+      .hint-text {
+        font-size: 11px;
+        line-height: 1.4;
+        color: var(--muted);
+      }
+
+      .kbd {
+        display: inline-block;
+        padding: 1px 5px;
+        border-radius: 4px;
+        border: 1px solid rgba(154, 218, 255, 0.25);
+        background: rgba(255, 255, 255, 0.06);
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 11px;
+        color: var(--text);
+      }
+
+      /* Bottom-center transient feedback pill (SCENE_GUIDE.md) */
+      #phrase-pill {
+        position: fixed;
+        left: 50%;
+        bottom: max(22px, env(safe-area-inset-bottom));
+        transform: translateX(-50%) translateY(8px);
+        z-index: 22;
+        max-width: min(92vw, 540px);
+        padding: 8px 14px;
+        border-radius: 999px;
+        background: var(--glass);
+        border: 1px solid var(--glass-border);
+        backdrop-filter: blur(16px);
+        -webkit-backdrop-filter: blur(16px);
+        box-shadow: 0 12px 34px rgba(0, 0, 0, 0.42);
+        font-size: 12.5px;
+        font-weight: 500;
+        color: var(--text);
+        text-align: center;
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 0.24s ease, transform 0.24s ease;
+      }
+
+      #phrase-pill.is-visible {
+        opacity: 1;
+        transform: translateX(-50%) translateY(0);
+      }
+
+      @media (pointer: coarse) {
+        .sensory-btn {
+          width: 44px;
+          height: 44px;
+        }
+      }
+
+      @media (max-width: 600px) {
+        .sensory-dock {
+          top: calc(max(16px, env(safe-area-inset-top)) + 56px);
+          right: 10px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="mirror-canvas" aria-label="Interactive fogged mirror stage"></canvas>
+    <canvas id="neon-overlay" aria-hidden="true"></canvas>
+    <canvas id="sensor-overlay" aria-hidden="true"></canvas>
+
+    <!-- Shown only when opened standalone (hidden when embedded in Low Cortisol host) -->
+    <div id="standalone-bar">
+      <span class="standalone-title">Fogged Mirror</span>
+      <button id="btn-standalone-controls" class="bar-btn" type="button">Controls</button>
+    </div>
+
+    <!-- Upper-Right Sensory Dock -->
+    <div class="sensory-dock" role="toolbar" aria-label="Mirror sensors and virtual camera">
+      <button
+        id="btn-camera"
+        class="sensory-btn"
+        type="button"
+        title="Start Camera + Face & Hand Tracking"
+        aria-label="Toggle Camera, Face and Hand Tracking"
+      >
+        <svg class="icon-off" viewBox="0 0 24 24">
+          <path d="M16 16v1a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2" />
+          <path d="M10.5 5H14a2 2 0 0 1 2 2v3.3l4.6-2.8A1 1 0 0 1 22 8.4v7.2a1 1 0 0 1-1.4.9L16 13.7" />
+          <line x1="2" y1="2" x2="22" y2="22" />
+        </svg>
+        <svg class="icon-on" viewBox="0 0 24 24">
+          <rect x="2" y="6" width="14" height="12" rx="2" />
+          <path d="m16 10 5-3v10l-5-3z" />
+        </svg>
+      </button>
+
+      <button
+        id="btn-mic"
+        class="sensory-btn"
+        type="button"
+        title="Start Breath Microphone (blow to fog mirror)"
+        aria-label="Toggle Breath Microphone"
+      >
+        <svg class="icon-off" viewBox="0 0 24 24">
+          <line x1="2" y1="2" x2="22" y2="22" />
+          <path d="M18.89 13.23A7.12 7.12 0 0 0 19 12v-2" />
+          <path d="M5 10v2a7 7 0 0 0 12 5" />
+          <path d="M15 9.34V5a3 3 0 0 0-5.68-1.33" />
+          <path d="M9 9v3a3 3 0 0 0 5.12 2.12" />
+          <line x1="12" y1="19" x2="12" y2="22" />
+        </svg>
+        <svg class="icon-on" viewBox="0 0 24 24">
+          <rect x="9" y="2" width="6" height="11" rx="3" />
+          <path d="M5 10v2a7 7 0 0 0 14 0v-2" />
+          <line x1="12" y1="19" x2="12" y2="22" />
+        </svg>
+      </button>
+
+      <button
+        id="btn-gemini"
+        class="sensory-btn"
+        type="button"
+        title="Gemini Neon Glass: Snap fog doodle into glowing vector ink (G)"
+        aria-label="Enhance fog doodle with Gemini Neon Glass"
+      >
+        <svg viewBox="0 0 24 24">
+          <path d="M12 3l1.9 5.3L19 10.2l-5.1 1.9L12 17.4l-1.9-5.3L5 10.2l5.1-1.9L12 3z" />
+          <path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8L19 15z" />
+        </svg>
+      </button>
+
+      <button
+        id="btn-vcam"
+        class="sensory-btn"
+        type="button"
+        title="Virtual Camera Clean Mode for OBS / Google Meet (V)"
+        aria-label="Toggle Virtual Camera Clean Mode"
+      >
+        <svg viewBox="0 0 24 24">
+          <rect x="2" y="4" width="20" height="14" rx="2" />
+          <circle cx="12" cy="11" r="2.5" />
+          <path d="M8 21h8" />
+        </svg>
+      </button>
+
+      <button
+        id="btn-audio"
+        class="sensory-btn"
+        type="button"
+        title="Toggle subtle tactile glass & breath audio SFX"
+        aria-label="Toggle Glass Audio SFX"
+      >
+        <svg class="icon-off" viewBox="0 0 24 24">
+          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+          <line x1="23" y1="9" x2="17" y2="15" />
+          <line x1="17" y1="9" x2="23" y2="15" />
+        </svg>
+        <svg class="icon-on" viewBox="0 0 24 24">
+          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+          <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+          <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
+        </svg>
+      </button>
+    </div>
+
+    <!-- Collapsible Upper-Left Controls Drawer -->
+    <aside id="controls-panel" aria-label="Fogged Mirror Controls">
+      <div class="panel-section">
+        <div class="section-label">
+          <span>Mirror Stage</span>
+          <span id="sensor-status-tag" style="font-weight: 500; opacity: 0.85">Ready</span>
+        </div>
+        <div class="btn-row">
+          <button id="btn-blow-hold" class="ctrl-btn" type="button">Hold to Fog</button>
+          <button id="btn-clear-fog" class="ctrl-btn" type="button">Clear Glass</button>
+          <button id="btn-mirror-flip" class="ctrl-btn is-active" type="button">Mirror: On</button>
+          <button id="btn-pointer-mode" class="ctrl-btn" type="button">Mouse: Palm</button>
+        </div>
+        <div class="slider-row">
+          <div class="slider-head">
+            <span>Breath Sensitivity</span>
+            <span id="val-sensitivity">65%</span>
+          </div>
+          <input id="range-sensitivity" type="range" min="0.15" max="1" step="0.01" value="0.65" />
+        </div>
+        <div class="slider-row">
+          <div class="slider-head">
+            <span>Evaporation Speed</span>
+            <span id="val-evap">Slow</span>
+          </div>
+          <input id="range-evap" type="range" min="0" max="0.06" step="0.002" value="0.014" />
+        </div>
+        <label class="toggle-row">
+          <span>Face-gated speech rejection</span>
+          <input id="chk-face-gate" type="checkbox" checked />
+        </label>
+        <label class="toggle-row">
+          <span>Show hand/mouth tracking guide</span>
+          <input id="chk-guides" type="checkbox" checked />
+        </label>
+      </div>
+
+      <div class="panel-section">
+        <div class="section-label">
+          <span style="white-space: nowrap">Gemini Neon Glass</span>
+          <span id="gemini-latency-tag" style="font-weight: 500; opacity: 0.85; white-space: nowrap">Evergreen</span>
+        </div>
+        <select id="sel-gemini-model" class="ctrl-select" aria-label="Gemini evergreen model alias">
+          <option value="gemini-flash-lite-latest">gemini-flash-lite-latest (Fastest · Low Cost)</option>
+          <option value="gemini-flash-latest">gemini-flash-latest (Richer Vision)</option>
+        </select>
+        <input
+          id="input-gemini-key"
+          class="ctrl-input"
+          type="password"
+          autocomplete="off"
+          spellcheck="false"
+          placeholder="Gemini API Key (saved locally in browser)"
+        />
+        <div class="btn-row">
+          <button id="btn-enhance-doodle" class="ctrl-btn primary" type="button">Snap Doodle ✨</button>
+          <button id="btn-clear-neon" class="ctrl-btn" type="button">Clear Neon</button>
+        </div>
+        <input
+          id="input-reveal-topic"
+          class="ctrl-input"
+          type="text"
+          placeholder="Wipe-to-Reveal topic (e.g. Q4 +42%)"
+        />
+        <button id="btn-generate-reveal" class="ctrl-btn" type="button">Hide Reveal Behind Fog</button>
+      </div>
+
+      <div class="panel-section">
+        <div class="section-label"><span>Presentation Hotkeys</span></div>
+        <div class="hint-text">
+          <span class="kbd">Space</span> Hold to fog · <span class="kbd">C</span> Clear ·
+          <span class="kbd">G</span> Gemini Neon ✨ · <span class="kbd">X</span> Clear Neon ·
+          <span class="kbd">M</span> Mirror flip · <span class="kbd">V</span> OBS Clean Mode
+          <br />
+          <strong>Hands:</strong> Open palm wipes · 1 index finger doodles · Hold ✌️ 0.75s to ignite Neon Ink!
+        </div>
+      </div>
+    </aside>
+
+    <div id="phrase-pill" role="status" aria-live="polite"></div>
+
+    <script type="module" src="./main.js"></script>
+  </body>
+</html>

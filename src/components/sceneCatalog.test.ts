@@ -8,9 +8,9 @@ import {
   resolveSceneFromQuery,
 } from './sceneCatalog';
 
-test('LOW_CORTISOL_SCENES puts Moss & Pappus first and includes all ten scenes', () => {
+test('LOW_CORTISOL_SCENES puts Moss & Pappus first and includes all twelve scenes', () => {
   const ids = LOW_CORTISOL_SCENES.map((s) => s.id);
-  assert.deepEqual(ids, ['moss', 'snow', 'dog', 'film', 'arc', 'rocky', 'yeti', 'stephenson', 'telomere', 'eagle']);
+  assert.deepEqual(ids, ['moss', 'snow', 'dog', 'film', 'arc', 'rocky', 'yeti', 'stephenson', 'telomere', 'eagle', 'mirror', 'bonfire']);
   assert.equal(getSceneById('moss').name, 'Moss & Pappus');
   assert.equal(getSceneById('arc').name, 'Arc String');
   assert.equal(getSceneById('rocky').name, 'Rocky');
@@ -18,6 +18,8 @@ test('LOW_CORTISOL_SCENES puts Moss & Pappus first and includes all ten scenes',
   assert.equal(getSceneById('stephenson').name, 'Stephenson Bot');
   assert.equal(getSceneById('telomere').name, 'Telomere');
   assert.equal(getSceneById('eagle').name, 'Winter Eagle');
+  assert.equal(getSceneById('mirror').name, 'Fogged Mirror');
+  assert.equal(getSceneById('bonfire').name, 'Bonfire');
 });
 
 test('getNextSceneIndex wraps cleanly in both directions for keyboard listbox navigation', () => {
@@ -46,6 +48,14 @@ test('resolveSceneFromQuery maps URL aliases cleanly and defaults to moss', () =
   assert.equal(resolveSceneFromQuery('eagle'), 'eagle');
   assert.equal(resolveSceneFromQuery('canopy'), 'eagle');
   assert.equal(resolveSceneFromQuery('winter-eagle'), 'eagle');
+  assert.equal(resolveSceneFromQuery('mirror'), 'mirror');
+  assert.equal(resolveSceneFromQuery('fog'), 'mirror');
+  assert.equal(resolveSceneFromQuery('vcam'), 'mirror');
+  assert.equal(resolveSceneFromQuery('neon-glass'), 'mirror');
+  assert.equal(resolveSceneFromQuery('bonfire'), 'bonfire');
+  assert.equal(resolveSceneFromQuery('campfire'), 'bonfire');
+  assert.equal(resolveSceneFromQuery('hearth'), 'bonfire');
+  assert.equal(resolveSceneFromQuery('flames'), 'bonfire');
   assert.equal(resolveSceneFromQuery(null), 'moss');
 });
 

@@ -89,10 +89,16 @@ export default function App() {
       activeScene === 'yeti' ||
       activeScene === 'stephenson' ||
       activeScene === 'telomere' ||
-      activeScene === 'eagle'
+      activeScene === 'eagle' ||
+      activeScene === 'mirror' ||
+      activeScene === 'bonfire'
       ? null
       : (getSceneById(activeScene).liveDemoParam ?? 'moss')
   );
+  const [vcamClean, setVcamClean] = useState<boolean>(() => {
+    const p = new URLSearchParams(window.location.search);
+    return p.get('vcam') === '1' || p.get('clean') === '1';
+  });
   const [mode, setMode] = useState<InteractionMode>('strum');
   const [controlsOpen, setControlsOpen] = useState<boolean>(false);
   const [remoteControlsOpen, setRemoteControlsOpen] = useState<boolean>(false);
@@ -148,7 +154,9 @@ export default function App() {
         next === 'yeti' ||
         next === 'stephenson' ||
         next === 'telomere' ||
-        next === 'eagle'
+        next === 'eagle' ||
+        next === 'mirror' ||
+        next === 'bonfire'
       ) {
         // Explicitly stop any active webcam / mic / audio streams inside the outgoing iframe before unmount
         remoteIframeRef.current?.contentWindow?.postMessage(
@@ -199,13 +207,45 @@ export default function App() {
   useEffect(() => {
     const onMessage = (ev: MessageEvent) => {
       if (ev.origin !== window.location.origin) return;
-      if (ev.data && typeof ev.data === 'object' && ev.data.type === 'lc:controls-state') {
-        setRemoteControlsOpen(Boolean(ev.data.open));
+      if (ev.data && typeof ev.data === 'object') {
+        if (ev.data.type === 'lc:controls-state') {
+          setRemoteControlsOpen(Boolean(ev.data.open));
+        } else if (ev.data.type === 'lc:vcam-mode') {
+          setVcamClean(Boolean(ev.data.active));
+        }
       }
     };
     window.addEventListener('message', onMessage);
     return () => window.removeEventListener('message', onMessage);
   }, []);
+
+  // Global Virtual Camera broadcast hotkeys (Shift+V toggles clean OBS feed; Alt+1 Mirror, Alt+2 Arc String)
+  useEffect(() => {
+    const onGlobalKey = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLSelectElement) {
+        return;
+      }
+      if (e.shiftKey && (e.key === 'V' || e.key === 'v')) {
+        e.preventDefault();
+        setVcamClean((prev) => {
+          const next = !prev;
+          remoteIframeRef.current?.contentWindow?.postMessage(
+            { type: 'lc:vcam-mode', active: next },
+            window.location.origin
+          );
+          return next;
+        });
+      } else if (e.altKey && e.code === 'Digit1') {
+        e.preventDefault();
+        handleSelectScene('mirror');
+      } else if (e.altKey && e.code === 'Digit2') {
+        e.preventDefault();
+        handleSelectScene('arc');
+      }
+    };
+    window.addEventListener('keydown', onGlobalKey);
+    return () => window.removeEventListener('keydown', onGlobalKey);
+  }, [handleSelectScene]);
 
   // Keep body theme class synced with active scene or selected electric palette
   useEffect(() => {
@@ -213,9 +253,15 @@ export default function App() {
     paletteRef.current = palette;
     const body = document.body;
     body.classList.remove('theme-violet', 'theme-cyan', 'theme-amber', 'theme-spectrum');
-    if (activeScene === 'snow' || activeScene === 'yeti' || activeScene === 'telomere' || activeScene === 'eagle') {
+    if (
+      activeScene === 'snow' ||
+      activeScene === 'yeti' ||
+      activeScene === 'telomere' ||
+      activeScene === 'eagle' ||
+      activeScene === 'mirror'
+    ) {
       body.classList.add('theme-cyan');
-    } else if (activeScene === 'dog' || activeScene === 'rocky' || activeScene === 'stephenson') {
+    } else if (activeScene === 'dog' || activeScene === 'rocky' || activeScene === 'stephenson' || activeScene === 'bonfire') {
       body.classList.add('theme-amber');
     } else if (activeScene === 'film') {
       body.classList.add('theme-spectrum');
@@ -848,8 +894,16 @@ export default function App() {
   const isStephensonScene = activeScene === 'stephenson';
   const isTelomereScene = activeScene === 'telomere';
   const isEagleScene = activeScene === 'eagle';
+  const isMirrorScene = activeScene === 'mirror';
+  const isBonfireScene = activeScene === 'bonfire';
   const isStandaloneIframeScene =
-    isRockyScene || isYetiScene || isStephensonScene || isTelomereScene || isEagleScene;
+    isRockyScene ||
+    isYetiScene ||
+    isStephensonScene ||
+    isTelomereScene ||
+    isEagleScene ||
+    isMirrorScene ||
+    isBonfireScene;
 
   return (
     <main
@@ -879,111 +933,133 @@ export default function App() {
       />
 
       {isArcScene ? (
-        <HudOverlay
-          activeScene={activeScene}
-          onSelectScene={handleSelectScene}
-          mode={mode}
-          onModeChange={setMode}
-          controlsOpen={controlsOpen}
-          onToggleControls={() => setControlsOpen((v) => !v)}
-          palette={palette}
-          onPaletteChange={handlePaletteChange}
-          activePreset={activePreset}
-          onApplyPreset={handleApplyPreset}
-          onClearStrings={handleClearStrings}
-          onPulseAll={handlePulseAll}
-          config={config}
-          onConfigChange={handleConfigChange}
-          handsActive={handsActive}
-          handsLoading={handsLoading}
-          handsCount={handsCount}
-          onToggleHands={handleToggleHands}
-          cameraViewMode={cameraViewMode}
-          onCameraViewModeChange={handleCameraViewModeChange}
-          onCycleCameraViewMode={handleCycleCameraViewMode}
-          skeletonStyle={skeletonStyle}
-          onSkeletonStyleChange={setSkeletonStyle}
-          audioEnabled={audioEnabled}
-          onToggleAudio={handleToggleAudio}
-          toastMessage={toastMessage}
-          stats={stats}
-        />
+        !vcamClean && (
+          <HudOverlay
+            activeScene={activeScene}
+            onSelectScene={handleSelectScene}
+            mode={mode}
+            onModeChange={setMode}
+            controlsOpen={controlsOpen}
+            onToggleControls={() => setControlsOpen((v) => !v)}
+            palette={palette}
+            onPaletteChange={handlePaletteChange}
+            activePreset={activePreset}
+            onApplyPreset={handleApplyPreset}
+            onClearStrings={handleClearStrings}
+            onPulseAll={handlePulseAll}
+            config={config}
+            onConfigChange={handleConfigChange}
+            handsActive={handsActive}
+            handsLoading={handsLoading}
+            handsCount={handsCount}
+            onToggleHands={handleToggleHands}
+            cameraViewMode={cameraViewMode}
+            onCameraViewModeChange={handleCameraViewModeChange}
+            onCycleCameraViewMode={handleCycleCameraViewMode}
+            skeletonStyle={skeletonStyle}
+            onSkeletonStyleChange={setSkeletonStyle}
+            audioEnabled={audioEnabled}
+            onToggleAudio={handleToggleAudio}
+            toastMessage={toastMessage}
+            stats={stats}
+          />
+        )
       ) : isStandaloneIframeScene ? (
         <>
           <iframe
             ref={remoteIframeRef}
             key={
-              isYetiScene
-                ? 'low-cortisol-yeti'
-                : isStephensonScene
-                  ? 'low-cortisol-stephenson'
-                  : isTelomereScene
-                    ? 'low-cortisol-telomere'
-                    : isEagleScene
-                      ? 'low-cortisol-eagle'
-                      : 'low-cortisol-rocky'
+              isBonfireScene
+                ? 'low-cortisol-bonfire'
+                : isMirrorScene
+                  ? 'low-cortisol-mirror'
+                  : isYetiScene
+                    ? 'low-cortisol-yeti'
+                    : isStephensonScene
+                      ? 'low-cortisol-stephenson'
+                      : isTelomereScene
+                        ? 'low-cortisol-telomere'
+                        : isEagleScene
+                          ? 'low-cortisol-eagle'
+                          : 'low-cortisol-rocky'
             }
             title={
-              isYetiScene
-                ? 'Yeti & Bigfoot — Low Cortisol'
-                : isStephensonScene
-                  ? 'Stephenson Bot — Low Cortisol'
-                  : isTelomereScene
-                    ? 'Telomere — Low Cortisol'
-                    : isEagleScene
-                      ? 'Winter Eagle — Low Cortisol'
-                      : 'Rocky — Low Cortisol'
+              isBonfireScene
+                ? 'Bonfire — Low Cortisol'
+                : isMirrorScene
+                  ? 'Fogged Mirror — Low Cortisol'
+                  : isYetiScene
+                    ? 'Yeti & Bigfoot — Low Cortisol'
+                    : isStephensonScene
+                      ? 'Stephenson Bot — Low Cortisol'
+                      : isTelomereScene
+                        ? 'Telomere — Low Cortisol'
+                        : isEagleScene
+                          ? 'Winter Eagle — Low Cortisol'
+                          : 'Rocky — Low Cortisol'
             }
             src={
-              isYetiScene
-                ? '/yeti/index.html'
-                : isStephensonScene
-                  ? '/stephenson/index.html'
-                  : isTelomereScene
-                    ? '/telomere/index.html'
-                    : isEagleScene
-                      ? '/eagle/index.html'
-                      : '/rocky/index.html'
+              isBonfireScene
+                ? '/bonfire/index.html'
+                : isMirrorScene
+                  ? vcamClean
+                    ? '/mirror/index.html?vcam=1'
+                    : '/mirror/index.html'
+                  : isYetiScene
+                    ? '/yeti/index.html'
+                    : isStephensonScene
+                      ? '/stephenson/index.html'
+                      : isTelomereScene
+                        ? '/telomere/index.html'
+                        : isEagleScene
+                          ? '/eagle/index.html'
+                          : '/rocky/index.html'
             }
             className={`fixed inset-0 w-full h-full border-0 ${
-              isYetiScene
-                ? 'bg-[#0c1118]'
-                : isStephensonScene
-                  ? 'bg-[#0f0d0c]'
-                  : isTelomereScene
-                    ? 'bg-[#040913]'
-                    : isEagleScene
-                      ? 'bg-[#6e7e8a]'
-                      : 'bg-[#131110]'
+              isBonfireScene
+                ? 'bg-[#080a0f]'
+                : isMirrorScene
+                  ? 'bg-[#080d14]'
+                  : isYetiScene
+                    ? 'bg-[#0c1118]'
+                    : isStephensonScene
+                      ? 'bg-[#0f0d0c]'
+                      : isTelomereScene
+                        ? 'bg-[#040913]'
+                        : isEagleScene
+                          ? 'bg-[#6e7e8a]'
+                          : 'bg-[#131110]'
             }`}
-            allow="camera; autoplay"
+            allow="camera; microphone; autoplay"
           />
-          <aside
-            aria-label="Scene navigation"
-            className="fixed top-4 left-4 z-30 flex flex-col items-start gap-2 max-w-[calc(100vw-32px)] pointer-events-none"
-          >
-            <div className="lc-glass pointer-events-auto flex items-center gap-1 p-1 rounded-xl overflow-visible">
-              <ScenePicker
-                activeScene={activeScene}
-                onSelectScene={handleSelectScene}
-                align="left"
-              />
-              <div className="w-px h-4 bg-[var(--glass-border)] mx-0.5 shrink-0" aria-hidden="true" />
-              <button
-                type="button"
-                onClick={handleToggleRemoteControls}
-                aria-expanded={remoteControlsOpen}
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                  remoteControlsOpen
-                    ? 'bg-[var(--accent-soft)] text-[var(--accent)] font-semibold'
-                    : 'text-[var(--muted)] hover:text-[var(--text)] hover:bg-white/5'
-                }`}
-              >
-                <SlidersHorizontal className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Controls</span>
-              </button>
-            </div>
-          </aside>
+          {!vcamClean && (
+            <aside
+              aria-label="Scene navigation"
+              className="fixed top-4 left-4 z-30 flex flex-col items-start gap-2 max-w-[calc(100vw-32px)] pointer-events-none"
+            >
+              <div className="lc-glass pointer-events-auto flex items-center gap-1 p-1 rounded-xl overflow-visible">
+                <ScenePicker
+                  activeScene={activeScene}
+                  onSelectScene={handleSelectScene}
+                  align="left"
+                />
+                <div className="w-px h-4 bg-[var(--glass-border)] mx-0.5 shrink-0" aria-hidden="true" />
+                <button
+                  type="button"
+                  onClick={handleToggleRemoteControls}
+                  aria-expanded={remoteControlsOpen}
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                    remoteControlsOpen
+                      ? 'bg-[var(--accent-soft)] text-[var(--accent)] font-semibold'
+                      : 'text-[var(--muted)] hover:text-[var(--text)] hover:bg-white/5'
+                  }`}
+                >
+                  <SlidersHorizontal className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Controls</span>
+                </button>
+              </div>
+            </aside>
+          )}
         </>
       ) : (
         <>
