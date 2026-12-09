@@ -1,11 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import {
   buildEmbeddedSceneUrl,
   getNextSceneIndex,
   getSceneById,
+  hasExplicitSceneQuery,
   LOW_CORTISOL_SCENES,
   resolveSceneFromQuery,
+  wrapGalleryOffset,
 } from './sceneCatalog';
 
 test('LOW_CORTISOL_SCENES puts Moss & Pappus first and includes all twelve scenes', () => {
@@ -65,4 +69,33 @@ test('buildEmbeddedSceneUrl targets self-hosted /scenes/ and forwards allowliste
     buildEmbeddedSceneUrl('dog', '?demo=dog&breed=husky&webgl=1&q=high&evil=drop'),
     '/scenes/?demo=dog&breed=husky&webgl=1&q=high'
   );
+});
+
+test('hasExplicitSceneQuery opens the main gallery on bare / and routes directly when ?demo= is present', () => {
+  assert.equal(hasExplicitSceneQuery(''), false);
+  assert.equal(hasExplicitSceneQuery('?vcam=1'), false);
+  assert.equal(hasExplicitSceneQuery('?demo='), false);
+  assert.equal(hasExplicitSceneQuery('?demo=moss'), true);
+  assert.equal(hasExplicitSceneQuery('?q=high&demo=bonfire'), true);
+});
+
+test('wrapGalleryOffset computes shortest signed circular distance for infinite drift', () => {
+  assert.equal(wrapGalleryOffset(0, 0, 12), 0);
+  assert.equal(wrapGalleryOffset(1, 0, 12), 1);
+  assert.equal(wrapGalleryOffset(11, 0, 12), -1);
+  assert.equal(wrapGalleryOffset(0, 11, 12), 1);
+  assert.equal(wrapGalleryOffset(10, 0, 12), -2);
+  assert.ok(Math.abs(wrapGalleryOffset(0, 11.7, 12) - 0.3) < 1e-9);
+});
+
+test('every scene ships paired 3-layer gallery backdrop and foreground WebP assets', () => {
+  const publicDir = path.join(process.cwd(), 'public');
+  for (const scene of LOW_CORTISOL_SCENES) {
+    assert.ok(scene.gallery.backdropSrc.startsWith('/gallery/'));
+    assert.ok(scene.gallery.foregroundSrc.startsWith('/gallery/'));
+    const bgFile = path.join(publicDir, scene.gallery.backdropSrc.replace(/^\//, ''));
+    const fgFile = path.join(publicDir, scene.gallery.foregroundSrc.replace(/^\//, ''));
+    assert.ok(fs.existsSync(bgFile), `missing backdrop asset for ${scene.id}: ${bgFile}`);
+    assert.ok(fs.existsSync(fgFile), `missing foreground asset for ${scene.id}: ${fgFile}`);
+  }
 });

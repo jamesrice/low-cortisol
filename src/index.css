@@ -125,3 +125,263 @@ a:focus-visible {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* ==========================================================================
+   Floating 3-Layer Focus-Stage Gallery (unboxed, open site atmosphere)
+   ========================================================================== */
+
+.lc-gallery-root {
+  background: #050706;
+  color: rgba(244, 248, 244, 0.96);
+  transition: opacity 0.28s ease, transform 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.lc-gallery-atmosphere {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 0;
+}
+
+.lc-gallery-glow-primary {
+  position: absolute;
+  inset: -20%;
+  background: radial-gradient(
+    ellipse 52% 48% at 50% 48%,
+    var(--gallery-glow, rgba(116, 186, 68, 0.22)) 0%,
+    rgba(5, 7, 6, 0) 70%
+  );
+  transition: background 0.9s ease;
+  animation: lcAtmosphereBreath 11s ease-in-out infinite;
+}
+
+.lc-gallery-glow-secondary {
+  position: absolute;
+  inset: -15%;
+  background: radial-gradient(
+    ellipse 62% 54% at 62% 60%,
+    var(--gallery-glow-secondary, rgba(24, 58, 32, 0.24)) 0%,
+    rgba(5, 7, 6, 0) 74%
+  );
+  transition: background 1.1s ease;
+  animation: lcAtmosphereDrift 16s ease-in-out infinite alternate;
+}
+
+.lc-gallery-grain {
+  position: absolute;
+  inset: 0;
+  opacity: 0.032;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  mix-blend-mode: overlay;
+}
+
+@keyframes lcAtmosphereBreath {
+  0%, 100% {
+    transform: scale(1) translate3d(0, 0, 0);
+    opacity: 0.9;
+  }
+  50% {
+    transform: scale(1.07) translate3d(0, -1.5%, 0);
+    opacity: 1;
+  }
+}
+
+@keyframes lcAtmosphereDrift {
+  0% {
+    transform: translate3d(-2%, 1%, 0) scale(1);
+  }
+  100% {
+    transform: translate3d(2.5%, -1.5%, 0) scale(1.06);
+  }
+}
+
+.lc-gallery-stage {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: grid;
+  place-items: center;
+  perspective: 1450px;
+  perspective-origin: 50% 48%;
+  overflow: visible;
+  cursor: grab;
+}
+
+.lc-gallery-stage:active {
+  cursor: grabbing;
+}
+
+/* Each floating 3-layer cluster has NO border, NO background, NO outline, NO clip-path container */
+.lc-gallery-cluster {
+  position: absolute;
+  width: clamp(320px, 56vw, 760px);
+  aspect-ratio: 3 / 2;
+  transform-style: preserve-3d;
+  will-change: transform, opacity;
+  cursor: pointer;
+  overflow: visible;
+  background: transparent;
+  border: 0;
+  outline: none;
+}
+
+.lc-gallery-hit {
+  position: absolute;
+  inset: 4% 6%;
+  z-index: 5;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  border-radius: 32px;
+}
+
+.lc-gallery-hit:focus {
+  outline: none;
+}
+
+.lc-gallery-hit:focus-visible {
+  outline: 1.5px solid var(--gallery-accent, #a6ea57);
+  outline-offset: 12px;
+}
+
+.lc-gallery-layer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+  user-select: none;
+  will-change: transform, filter;
+  transform-origin: center center;
+}
+
+/* Layer 1: Soft-feathered organic atmospheric backdrop */
+.lc-gallery-layer-backdrop {
+  z-index: 1;
+  opacity: 0.94;
+}
+
+/* Layer 2: Isolated transparent foreground sculpture floating freely in front */
+.lc-gallery-layer-foreground {
+  z-index: 2;
+}
+
+/* Layer 3: Topmost unboxed sculptural scene name floating cleanly in front of foreground */
+.lc-gallery-layer-title {
+  position: absolute;
+  left: 50%;
+  bottom: -6%;
+  width: max-content;
+  max-width: min(92vw, 680px);
+  margin-left: 0;
+  translate: -50% 0;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  pointer-events: none;
+  will-change: transform, opacity;
+  background: transparent;
+  border: 0;
+}
+
+.lc-gallery-scene-num {
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.28em;
+  text-transform: uppercase;
+  margin-bottom: 6px;
+  opacity: 0.9;
+  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.85);
+}
+
+.lc-gallery-scene-name {
+  margin: 0;
+  font-size: clamp(2.1rem, 5vw, 4.25rem);
+  font-weight: 700;
+  line-height: 0.96;
+  letter-spacing: -0.036em;
+  color: rgba(250, 252, 250, 0.97);
+  text-shadow:
+    0 2px 18px rgba(0, 0, 0, 0.72),
+    0 14px 42px rgba(0, 0, 0, 0.82);
+}
+
+.lc-gallery-scene-sub {
+  margin: 10px 0 0;
+  font-size: clamp(0.76rem, 1.25vw, 0.92rem);
+  font-weight: 400;
+  letter-spacing: 0.02em;
+  color: rgba(226, 234, 228, 0.72);
+  max-width: 44ch;
+  text-shadow: 0 2px 16px rgba(0, 0, 0, 0.9);
+}
+
+.lc-gallery-enter-cue {
+  margin-top: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  opacity: 0;
+  transform: translateY(6px);
+  transition: opacity 0.35s ease, transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+  text-shadow: 0 2px 16px rgba(0, 0, 0, 0.92);
+}
+
+.lc-gallery-enter-cue.is-visible {
+  opacity: 0.78;
+  transform: translateY(0);
+}
+
+.lc-gallery-cluster[data-focused="true"]:hover .lc-gallery-enter-cue.is-visible {
+  opacity: 1;
+  transform: translateY(-1px) translateX(2px);
+}
+
+.lc-gallery-edge-btn {
+  position: fixed;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 35;
+  width: 44px;
+  height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: 0;
+  color: rgba(240, 245, 242, 0.36);
+  cursor: pointer;
+  transition: color 0.22s ease, transform 0.22s ease;
+}
+
+.lc-gallery-edge-btn:hover {
+  color: rgba(250, 252, 250, 0.92);
+  transform: translateY(-50%) scale(1.1);
+}
+
+.lc-gallery-edge-btn:active {
+  transform: translateY(-50%) scale(0.94);
+}
+
+@media (max-width: 720px) {
+  .lc-gallery-cluster {
+    width: min(90vw, 440px);
+  }
+
+  .lc-gallery-layer-title {
+    bottom: -14%;
+  }
+
+  .lc-gallery-edge-btn {
+    display: none;
+  }
+}

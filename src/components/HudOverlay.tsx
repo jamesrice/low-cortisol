@@ -1,4 +1,4 @@
-import { Hand, SlidersHorizontal, Sparkles, Trash2, Video, VideoOff, Volume2, VolumeX } from 'lucide-react';
+import { Hand, LayoutGrid, SlidersHorizontal, Sparkles, Trash2, Video, VideoOff, Volume2, VolumeX } from 'lucide-react';
 import type { ElectricPaletteId, SimConfig, StringPresetId } from '../physics/electricString';
 import type { CameraViewMode, SkeletonStyle } from '../renderer/canvasRenderer';
 import type { LowCortisolSceneId } from './sceneCatalog';
@@ -15,6 +15,7 @@ export interface HudStats {
 export interface HudOverlayProps {
   activeScene: LowCortisolSceneId;
   onSelectScene: (scene: LowCortisolSceneId) => void;
+  onOpenGallery: () => void;
   mode: InteractionMode;
   onModeChange: (mode: InteractionMode) => void;
   controlsOpen: boolean;
@@ -66,6 +67,7 @@ const CAMERA_VIEW_OPTIONS: ReadonlyArray<{ id: CameraViewMode; label: string }> 
 export function HudOverlay({
   activeScene,
   onSelectScene,
+  onOpenGallery,
   mode,
   onModeChange,
   controlsOpen,
@@ -114,6 +116,16 @@ export function HudOverlay({
         aria-label="Scene controls"
       >
         <div className="lc-glass pointer-events-auto flex items-center gap-1 p-1 rounded-xl overflow-visible">
+          <button
+            type="button"
+            onClick={onOpenGallery}
+            aria-label="Back to scene gallery"
+            title="Scene Gallery"
+            className="inline-flex items-center justify-center w-7 h-7 rounded-lg text-[var(--muted)] hover:text-[var(--text)] hover:bg-white/8 transition-colors shrink-0 cursor-pointer"
+          >
+            <LayoutGrid className="w-3.5 h-3.5" aria-hidden="true" />
+          </button>
+          <div className="w-px h-4 bg-[var(--glass-border)] mx-0.5 shrink-0" aria-hidden="true" />
           <ScenePicker activeScene={activeScene} onSelectScene={onSelectScene} align="left" />
           <div className="w-px h-4 bg-[var(--glass-border)] mx-0.5 shrink-0" aria-hidden="true" />
 

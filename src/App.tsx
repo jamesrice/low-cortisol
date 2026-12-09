@@ -1,13 +1,15 @@
-import { SlidersHorizontal } from 'lucide-react';
+import { LayoutGrid, SlidersHorizontal } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createElectricAudio, type ElectricAudioController } from './audio/electricAudio';
 import { HudOverlay, type HudStats, type InteractionMode } from './components/HudOverlay';
 import {
   buildEmbeddedSceneUrl,
   getSceneById,
+  hasExplicitSceneQuery,
   resolveSceneFromQuery,
   type LowCortisolSceneId,
 } from './components/sceneCatalog';
+import { SceneGallery } from './components/SceneGallery';
 import { ScenePicker } from './components/ScenePicker';
 import {
   applyPreset,
@@ -80,11 +82,15 @@ export default function App() {
   const remoteIframeRef = useRef<HTMLIFrameElement | null>(null);
 
   // React UI state (only updated on deliberate user actions or ~4Hz stats sync — never at 60Hz)
+  const [galleryOpen, setGalleryOpen] = useState<boolean>(
+    () => !hasExplicitSceneQuery(window.location.search)
+  );
   const [activeScene, setActiveScene] = useState<LowCortisolSceneId>(() =>
     resolveSceneFromQuery(new URLSearchParams(window.location.search).get('demo'))
   );
   const initialRemoteDemoRef = useRef<string | null>(
-    activeScene === 'arc' ||
+    !hasExplicitSceneQuery(window.location.search) ||
+      activeScene === 'arc' ||
       activeScene === 'rocky' ||
       activeScene === 'yeti' ||
       activeScene === 'stephenson' ||
@@ -116,6 +122,7 @@ export default function App() {
   const [humIntensity, setHumIntensity] = useState<number>(0);
 
   // Live simulation refs accessed directly by the 60fps requestAnimationFrame loop
+  const galleryOpenRef = useRef<boolean>(galleryOpen);
   const activeSceneRef = useRef<LowCortisolSceneId>(activeScene);
   const simRef = useRef<SimulationState>(createSimulationState());
   const configRef = useRef<SimConfig>(DEFAULT_SIM_CONFIG);
@@ -146,7 +153,9 @@ export default function App() {
   }, []);
 
   const handleSelectScene = useCallback(
-    (next: LowCortisolSceneId) => {
+    (next: LowCortisolSceneId, options?: { pushHistory?: boolean }) => {
+      const wasInGallery = galleryOpenRef.current;
+      galleryOpenRef.current = false;
       activeSceneRef.current = next;
       if (
         next === 'arc' ||
@@ -164,7 +173,7 @@ export default function App() {
           window.location.origin
         );
         initialRemoteDemoRef.current = null;
-      } else if (!initialRemoteDemoRef.current) {
+      } else if (!initialRemoteDemoRef.current || wasInGallery) {
         initialRemoteDemoRef.current = getSceneById(next).liveDemoParam ?? 'moss';
       } else {
         // Already inside the persistent embedded WebGPU host — switch instantaneously
@@ -176,6 +185,7 @@ export default function App() {
           );
         }
       }
+      setGalleryOpen(false);
       setActiveScene(next);
       setControlsOpen(false);
       setRemoteControlsOpen(false);
@@ -192,10 +202,57 @@ export default function App() {
       }
       const nextUrl = new URL(window.location.href);
       nextUrl.searchParams.set('demo', next);
-      window.history.replaceState({}, '', nextUrl.toString());
+      if (options?.pushHistory ?? wasInGallery) {
+        window.history.pushState({ view: 'scene', scene: next }, '', nextUrl.toString());
+      } else {
+        window.history.replaceState({ view: 'scene', scene: next }, '', nextUrl.toString());
+      }
     },
     [handsActive]
   );
+
+  const handleOpenGallery = useCallback(
+    (options?: { skipHistory?: boolean }) => {
+      remoteIframeRef.current?.contentWindow?.postMessage(
+        { type: 'lc:stop-sensors' },
+        window.location.origin
+      );
+      if (handsActive) {
+        trackerRef.current?.stop();
+        setHandsActive(false);
+        setHandsCount(0);
+      }
+      if (audioRef.current?.enabled) {
+        void audioRef.current.setEnabled(false);
+        setAudioEnabled(false);
+      }
+      initialRemoteDemoRef.current = null;
+      galleryOpenRef.current = true;
+      setGalleryOpen(true);
+      setControlsOpen(false);
+      setRemoteControlsOpen(false);
+      if (!options?.skipHistory) {
+        const nextUrl = new URL(window.location.href);
+        nextUrl.searchParams.delete('demo');
+        window.history.pushState({ view: 'gallery' }, '', nextUrl.toString());
+      }
+    },
+    [handsActive]
+  );
+
+  // Support browser Back/Forward seamlessly between the floating gallery and scenes
+  useEffect(() => {
+    const onPopState = () => {
+      if (!hasExplicitSceneQuery(window.location.search)) {
+        handleOpenGallery({ skipHistory: true });
+      } else {
+        const target = resolveSceneFromQuery(new URLSearchParams(window.location.search).get('demo'));
+        handleSelectScene(target, { pushHistory: false });
+      }
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, [handleOpenGallery, handleSelectScene]);
 
   const handleToggleRemoteControls = useCallback(() => {
     const win = remoteIframeRef.current?.contentWindow;
@@ -464,7 +521,7 @@ export default function App() {
     window.addEventListener('resize', resize);
 
     const onKeyDown = (e: KeyboardEvent) => {
-      if (activeSceneRef.current !== 'arc') return;
+      if (galleryOpenRef.current || activeSceneRef.current !== 'arc') return;
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
       if (e.key === 'd' || e.key === 'D') {
         setMode((m) => (m === 'draw' ? 'strum' : 'draw'));
@@ -492,7 +549,7 @@ export default function App() {
 
     const tick = (nowMs: number) => {
       rafId = window.requestAnimationFrame(tick);
-      if (activeSceneRef.current !== 'arc') {
+      if (galleryOpenRef.current || activeSceneRef.current !== 'arc') {
         lastMs = nowMs;
         lastStatsSyncMs = nowMs;
         fpsAccumulator = 0;
@@ -928,15 +985,21 @@ export default function App() {
         onPointerLeave={handlePointerLeave}
         className={`fixed inset-0 w-full h-full block touch-none ${
           mode === 'draw' ? 'cursor-crosshair' : 'cursor-pointer'
-        } ${isArcScene ? '' : 'opacity-0 pointer-events-none'}`}
+        } ${!galleryOpen && isArcScene ? '' : 'opacity-0 pointer-events-none'}`}
         aria-label="Interactive electric arc string stage"
       />
 
-      {isArcScene ? (
+      {galleryOpen ? (
+        <SceneGallery
+          initialSceneId={activeScene}
+          onEnterScene={(id) => handleSelectScene(id, { pushHistory: true })}
+        />
+      ) : isArcScene ? (
         !vcamClean && (
           <HudOverlay
             activeScene={activeScene}
             onSelectScene={handleSelectScene}
+            onOpenGallery={() => handleOpenGallery()}
             mode={mode}
             onModeChange={setMode}
             controlsOpen={controlsOpen}
@@ -1038,6 +1101,16 @@ export default function App() {
               className="fixed top-4 left-4 z-30 flex flex-col items-start gap-2 max-w-[calc(100vw-32px)] pointer-events-none"
             >
               <div className="lc-glass pointer-events-auto flex items-center gap-1 p-1 rounded-xl overflow-visible">
+                <button
+                  type="button"
+                  onClick={() => handleOpenGallery()}
+                  aria-label="Back to scene gallery"
+                  title="Scene Gallery"
+                  className="inline-flex items-center justify-center w-7 h-7 rounded-lg text-[var(--muted)] hover:text-[var(--text)] hover:bg-white/8 transition-colors shrink-0 cursor-pointer"
+                >
+                  <LayoutGrid className="w-3.5 h-3.5" aria-hidden="true" />
+                </button>
+                <div className="w-px h-4 bg-[var(--glass-border)] mx-0.5 shrink-0" aria-hidden="true" />
                 <ScenePicker
                   activeScene={activeScene}
                   onSelectScene={handleSelectScene}
@@ -1088,6 +1161,16 @@ export default function App() {
             className="fixed top-4 left-4 z-30 flex flex-col items-start gap-2 max-w-[calc(100vw-32px)] pointer-events-none"
           >
             <div className="lc-glass pointer-events-auto flex items-center gap-1 p-1 rounded-xl overflow-visible">
+              <button
+                type="button"
+                onClick={() => handleOpenGallery()}
+                aria-label="Back to scene gallery"
+                title="Scene Gallery"
+                className="inline-flex items-center justify-center w-7 h-7 rounded-lg text-[var(--muted)] hover:text-[var(--text)] hover:bg-white/8 transition-colors shrink-0 cursor-pointer"
+              >
+                <LayoutGrid className="w-3.5 h-3.5" aria-hidden="true" />
+              </button>
+              <div className="w-px h-4 bg-[var(--glass-border)] mx-0.5 shrink-0" aria-hidden="true" />
               <ScenePicker
                 activeScene={activeScene}
                 onSelectScene={handleSelectScene}
