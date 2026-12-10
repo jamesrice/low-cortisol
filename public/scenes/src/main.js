@@ -832,13 +832,199 @@ btnHands.addEventListener( 'click', async () => {
 
 } );
 
-// Tear down active webcam / mic streams cleanly when parent switches away or iframe unloads
+// Restore manual slider values cleanly when Databot modulation pauses or disconnects
+function restoreManualControlsForCurrentDemo() {
+
+	if ( ! currentDemo ) return;
+	try {
+
+		if ( currentName === 'moss' ) {
+
+			currentDemo.setFocusOffset?.( parseFloat( rangeFocus.value ) );
+			currentDemo.setWindScale?.( parseFloat( rangeWind.value ) );
+			currentDemo.setActivationPersistence?.( parseFloat( rangeGlow.value ) );
+
+		} else if ( currentName === 'snow' ) {
+
+			currentDemo.setBlizzardDrift?.( parseFloat( rangeSnowDrift.value ) );
+			currentDemo.setFrozenRays?.( parseFloat( rangeSnowRays.value ) );
+			currentDemo.setFieldRadius?.( parseFloat( rangeSnowRadius.value ) );
+
+		} else if ( currentName === 'dog' ) {
+
+			currentDemo.setTouchPressure?.( parseFloat( rangeDogPressure.value ) );
+			currentDemo.setCoatSoftness?.( parseFloat( rangeDogSoftness.value ) );
+			currentDemo.setSunbeamWarmth?.( parseFloat( rangeDogWarmth.value ) );
+
+		} else if ( currentName === 'film' ) {
+
+			currentDemo.setThicknessScale?.( parseFloat( rangeFilmThickness.value ) );
+			currentDemo.setViscosity?.( parseFloat( rangeFilmViscosity.value ) );
+			currentDemo.setRainRate?.( parseFloat( rangeFilmRain.value ) );
+
+		}
+
+	} catch {}
+
+}
+
+function applyDatabotModulation( payload ) {
+
+	if ( ! currentDemo ) return;
+	if ( ! payload.active ) {
+
+		restoreManualControlsForCurrentDemo();
+		return;
+
+	}
+
+	const values = payload.values && typeof payload.values === 'object' ? payload.values : {};
+	const triggers = Array.isArray( payload.triggers ) ? payload.triggers : [];
+
+	try {
+
+		if ( currentName === 'moss' ) {
+
+			if ( typeof values.wind === 'number' ) currentDemo.setWindScale?.( values.wind );
+			if ( typeof values.glow === 'number' ) currentDemo.setActivationPersistence?.( values.glow );
+			if ( typeof values.focus === 'number' ) currentDemo.setFocusOffset?.( values.focus );
+			if ( triggers.includes( 'pulse' ) ) currentDemo.triggerPulse?.();
+
+		} else if ( currentName === 'snow' ) {
+
+			if ( typeof values.drift === 'number' ) currentDemo.setBlizzardDrift?.( values.drift );
+			if ( typeof values.rays === 'number' ) currentDemo.setFrozenRays?.( values.rays );
+			if ( typeof values.radius === 'number' ) currentDemo.setFieldRadius?.( values.radius );
+			if ( triggers.includes( 'gust' ) ) currentDemo.triggerFrostGust?.();
+
+		} else if ( currentName === 'dog' ) {
+
+			if ( typeof values.pressure === 'number' ) currentDemo.setTouchPressure?.( values.pressure );
+			if ( typeof values.softness === 'number' ) currentDemo.setCoatSoftness?.( values.softness );
+			if ( typeof values.warmth === 'number' ) currentDemo.setSunbeamWarmth?.( values.warmth );
+			if ( triggers.includes( 'shake' ) ) currentDemo.triggerShakeOff?.();
+
+		} else if ( currentName === 'film' ) {
+
+			if ( typeof values.thickness === 'number' ) currentDemo.setThicknessScale?.( values.thickness );
+			if ( typeof values.viscosity === 'number' ) currentDemo.setViscosity?.( values.viscosity );
+			if ( typeof values.rain === 'number' ) currentDemo.setRainRate?.( values.rain );
+			if ( triggers.includes( 'drop' ) ) {
+
+				currentDemo.triggerDropBead?.();
+				currentDemo.triggerMarangoniGust?.();
+
+			}
+
+		}
+
+	} catch {}
+
+}
+
+let externalVoiceFrame = null;
+
+async function setUniversalAudio( enabled ) {
+
+	const want = Boolean( enabled );
+	try {
+
+		if ( Boolean( audioEngine.enabled ) !== want ) {
+
+			if ( typeof audioEngine.setEnabled === 'function' ) {
+
+				await audioEngine.setEnabled( want );
+
+			} else {
+
+				await audioEngine.toggle();
+
+			}
+
+		}
+		const on = Boolean( audioEngine.enabled );
+		btnAudio.classList.toggle( 'is-active', on );
+		btnAudio.setAttribute( 'aria-pressed', String( on ) );
+
+	} catch ( err ) {
+
+		console.warn( '[audio] universal audio toggle failed', err );
+
+	}
+
+}
+
+async function setUniversalWebcam( enabled ) {
+
+	const want = Boolean( enabled );
+	const activeNow = getActiveHandTrackingState( currentDemo );
+	if ( activeNow === want ) {
+
+		window.parent?.postMessage( { type: 'lc:webcam-status', active: activeNow, loading: false }, window.location.origin );
+		return;
+
+	}
+	window.parent?.postMessage( { type: 'lc:webcam-status', active: activeNow, loading: true }, window.location.origin );
+	try {
+
+		if ( isCustomHandTracking( currentDemo ) ) {
+
+			if ( want ) await currentDemo.startHands?.();
+			else currentDemo.stopHands?.();
+
+		} else if ( want ) {
+
+			await handInput.start?.() ?? await handInput.toggle();
+
+		} else {
+
+			handInput.stop?.();
+
+		}
+		const on = getActiveHandTrackingState( currentDemo );
+		syncHandButtonUI( on );
+		window.parent?.postMessage( { type: 'lc:webcam-status', active: on, loading: false }, window.location.origin );
+
+	} catch ( err ) {
+
+		syncHandButtonUI( false );
+		const msg = err?.name === 'NotAllowedError' ? 'Camera permission declined.' : 'Unable to start webcam.';
+		window.parent?.postMessage( { type: 'lc:webcam-status', active: false, loading: false, error: msg }, window.location.origin );
+
+	}
+
+}
+
+// Tear down active webcam / mic streams cleanly when parent switches away or iframe unloads,
+// and apply incoming Databot / universal Audio, Webcam, and Voice messages.
 window.addEventListener( 'message', ( ev ) => {
 
 	if ( ev.origin !== window.location.origin || ! ev.data || typeof ev.data !== 'object' ) return;
 	if ( ev.data.type === 'lc:stop-sensors' ) {
 
+		externalVoiceFrame = null;
 		stopAllSensors( { disposeGlobal: true } );
+
+	} else if ( ev.data.type === 'lc:databot-mod' ) {
+
+		applyDatabotModulation( ev.data );
+
+	} else if ( ev.data.type === 'lc:set-audio' ) {
+
+		void setUniversalAudio( ev.data.enabled );
+
+	} else if ( ev.data.type === 'lc:set-webcam' ) {
+
+		void setUniversalWebcam( ev.data.enabled );
+
+	} else if ( ev.data.type === 'lc:voice-frame' ) {
+
+		externalVoiceFrame = ev.data.active ? ev.data : null;
+		if ( ! ev.data.active && ! breathInput.active ) {
+
+			currentDemo?.applyBreath?.( null );
+
+		}
 
 	}
 
@@ -863,6 +1049,21 @@ function pumpSensors( nowMs ) {
 			const b = breathInput.update( dt );
 			btnBreath.style.setProperty( '--breath-level', b.energy.toFixed( 3 ) );
 			currentDemo.applyBreath?.( b );
+
+		} else if ( externalVoiceFrame && externalVoiceFrame.active ) {
+
+			prevBreathActive = true;
+			const energy = Math.max( externalVoiceFrame.breath || 0, ( externalVoiceFrame.level || 0 ) * 0.75 );
+			const pitch = typeof externalVoiceFrame.pitch === 'number' ? externalVoiceFrame.pitch : 0.5;
+			currentDemo.applyBreath?.( {
+				active: true,
+				mode: 'breeze',
+				energy,
+				puff: externalVoiceFrame.puff ? 1 : 0,
+				centroid: pitch,
+				steerX: ( pitch - 0.5 ) * 1.4,
+				steerY: 0,
+			} );
 
 		} else if ( prevBreathActive ) {
 

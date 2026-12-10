@@ -414,18 +414,43 @@ canvas.addEventListener(
   { passive: false }
 );
 
+let databotMod = null;
+let voiceFrame = null;
+
 window.addEventListener('message', (ev) => {
   if (ev.origin !== window.location.origin) return;
   if (ev.data && typeof ev.data === 'object') {
     if (ev.data.type === 'lc:toggle-controls') {
       setControlsOpen(!controlsOpen);
     } else if (ev.data.type === 'lc:stop-sensors') {
+      voiceFrame = null;
       if (hands.active) {
         hands.stop();
         syncHandsButton(false, false);
       }
       if (audio.enabled) {
         void audio.toggle().then((on) => syncAudioButton(on));
+      }
+    } else if (ev.data.type === 'lc:set-audio') {
+      const want = Boolean(ev.data.enabled);
+      if (Boolean(audio.enabled) !== want && btnAudio) btnAudio.click();
+    } else if (ev.data.type === 'lc:set-webcam') {
+      const want = Boolean(ev.data.enabled);
+      if (Boolean(hands.active) !== want && btnHands) btnHands.click();
+    } else if (ev.data.type === 'lc:voice-frame') {
+      voiceFrame = ev.data.active ? ev.data : null;
+      if (ev.data.active && ev.data.puff) {
+        mood.triggerNoseBoop();
+      }
+    } else if (ev.data.type === 'lc:databot-mod') {
+      if (!ev.data.active) {
+        databotMod = null;
+        return;
+      }
+      databotMod = ev.data.values && typeof ev.data.values === 'object' ? ev.data.values : {};
+      if (Array.isArray(ev.data.triggers) && ev.data.triggers.includes('boop')) {
+        mood.triggerNoseBoop();
+        showPhrase('Playful boop · Databot', 2.2);
       }
     }
   }
@@ -518,6 +543,21 @@ function animate(now) {
   }
 
   // Advance emotional state machine & handle spontaneous events
+  if (databotMod) {
+    if (typeof databotMod.gazeX === 'number' || typeof databotMod.gazeY === 'number') {
+      const gx = typeof databotMod.gazeX === 'number' ? databotMod.gazeX : gazeTarget.x;
+      const gy = typeof databotMod.gazeY === 'number' ? databotMod.gazeY : gazeTarget.y;
+      gazeTarget.set(Math.max(-1, Math.min(1, gx)), Math.max(-1, Math.min(1, gy)));
+    }
+    if (typeof databotMod.calm === 'number' && databotMod.calm > 0.25) {
+      mood.registerPet(0.35 + databotMod.calm * 0.55, 'chin', dt);
+    }
+  }
+  if (voiceFrame && voiceFrame.active && (voiceFrame.level > 0.14 || voiceFrame.breath > 0.18)) {
+    const soothe = Math.max(voiceFrame.breath || 0, voiceFrame.level || 0);
+    mood.registerPet(0.28 + soothe * 0.45, 'chin', dt);
+  }
+
   const events = mood.update(dt);
   for (const ev of events) {
     if (ev === 'seek-ummm') {

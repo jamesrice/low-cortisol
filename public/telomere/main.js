@@ -616,16 +616,46 @@ function processWebcamHands(trackedHands) {
 }
 
 // --- Parent App postMessage Bridge & Sensor Hygiene ---
+let databotMod = null;
+let voiceFrame = null;
+
 window.addEventListener('message', (ev) => {
   if (ev.origin !== window.location.origin) return;
   if (ev.data && typeof ev.data === 'object') {
     if (ev.data.type === 'lc:toggle-controls') {
       setControlsOpen(!controlsOpen);
     } else if (ev.data.type === 'lc:stop-sensors') {
+      voiceFrame = null;
       hands.stop();
       syncHandsButton(false, false);
       audio.setMuted(true);
       syncAudioButton(false);
+    } else if (ev.data.type === 'lc:set-audio') {
+      const want = Boolean(ev.data.enabled);
+      if (btnAudio && btnAudio.classList.contains('is-active') !== want) btnAudio.click();
+    } else if (ev.data.type === 'lc:set-webcam') {
+      const want = Boolean(ev.data.enabled);
+      if (Boolean(hands.active) !== want && btnHands) btnHands.click();
+    } else if (ev.data.type === 'lc:voice-frame') {
+      voiceFrame = ev.data.active ? ev.data : null;
+      if (ev.data.active && ev.data.puff) {
+        const res = sim.triggerCatalyticPulse();
+        audio.playCatalyticShimmer();
+        burstBioluminescence(new THREE.Vector3(0.4, -0.25, 0.35), 42, 1.25);
+        showPhrase(res.message, 4.2);
+      }
+    } else if (ev.data.type === 'lc:databot-mod') {
+      if (!ev.data.active) {
+        databotMod = null;
+        return;
+      }
+      databotMod = ev.data.values && typeof ev.data.values === 'object' ? ev.data.values : {};
+      if (Array.isArray(ev.data.triggers) && ev.data.triggers.includes('synthesize')) {
+        const res = sim.triggerCatalyticPulse();
+        audio.playCatalyticShimmer();
+        burstBioluminescence(new THREE.Vector3(0.4, -0.25, 0.35), 42, 1.25);
+        showPhrase(res.message, 4.2);
+      }
     }
   }
 });
@@ -666,7 +696,19 @@ function animate(now) {
   keyLight.position.set(Math.cos(elapsed * 0.16) * 4.2, 3.2 + Math.sin(elapsed * 0.22) * 1.1, 3.8);
   rimLight.position.set(Math.sin(elapsed * 0.19) * -4.6, 1.8 + Math.cos(elapsed * 0.14) * 1.4, -3.4);
   causticLight.position.set(Math.cos(elapsed * 0.27) * 2.8, Math.sin(elapsed * 0.21) * 1.9, 2.2);
-  causticLight.intensity = 1.95 + Math.sin(elapsed * 0.5) * 0.35 + sim.state.stretchStrain * 0.9;
+  const dbGlow = databotMod && typeof databotMod.glow === 'number' ? databotMod.glow : 1.0;
+  const voiceGlow = voiceFrame && voiceFrame.active ? 1 + (voiceFrame.breath || 0) * 0.75 : 1.0;
+  if (databotMod) {
+    if (typeof databotMod.orbit === 'number') {
+      targetAzimuth += (databotMod.orbit * 1.15 - targetAzimuth) * Math.min(1, dt * 3.0);
+    }
+    if (typeof databotMod.strain === 'number') {
+      sim.state.stretchStrain += (databotMod.strain - sim.state.stretchStrain) * Math.min(1, dt * 4.5);
+    }
+  } else if (voiceFrame && voiceFrame.active && voiceFrame.breath > 0.14) {
+    sim.state.stretchStrain += (voiceFrame.breath * 0.65 - sim.state.stretchStrain) * Math.min(1, dt * 3.5);
+  }
+  causticLight.intensity = (1.95 + Math.sin(elapsed * 0.5) * 0.35 + sim.state.stretchStrain * 0.9) * dbGlow * voiceGlow;
   catalyticLight.intensity = 0.45 + sim.state.catalyticWave * 2.8;
 
   // 2. Poll lazy-loaded webcam hand tracker (if active)

@@ -250,6 +250,9 @@ if (btnHands) {
 }
 
 // --- Parent App postMessage Bridge (Controls Toggle & Sensor Stop Hygiene) ---
+let databotMod = null;
+let voiceFrame = null;
+
 window.addEventListener('message', (ev) => {
   if (ev.origin !== window.location.origin) return;
   const data = ev.data;
@@ -257,6 +260,7 @@ window.addEventListener('message', (ev) => {
   if (data.type === 'lc:toggle-controls') {
     setControlsOpen(!controlsOpen);
   } else if (data.type === 'lc:stop-sensors') {
+    voiceFrame = null;
     if (hands.active) {
       hands.stop();
       syncHandsButton(false, false);
@@ -264,6 +268,30 @@ window.addEventListener('message', (ev) => {
     if (audio.enabled) {
       audio.mute();
       syncAudioButton(false);
+    }
+  } else if (data.type === 'lc:set-audio') {
+    const want = Boolean(data.enabled);
+    if (Boolean(audio.enabled) !== want && btnAudio) btnAudio.click();
+  } else if (data.type === 'lc:set-webcam') {
+    const want = Boolean(data.enabled);
+    if (Boolean(hands.active) !== want && btnHands) btnHands.click();
+  } else if (data.type === 'lc:voice-frame') {
+    voiceFrame = data.active ? data : null;
+    if (data.active && data.puff) {
+      flight.requestWingbeat(2);
+      flight.triggerThermalLift(0.85);
+    }
+  } else if (data.type === 'lc:databot-mod') {
+    if (!data.active) {
+      databotMod = null;
+      flight.clearIntent();
+      return;
+    }
+    databotMod = data.values && typeof data.values === 'object' ? data.values : {};
+    if (Array.isArray(data.triggers) && data.triggers.includes('thermal')) {
+      flight.requestWingbeat(2);
+      flight.triggerThermalLift(0.95);
+      showPhrase('Rising into a Databot thermal', 2.4);
     }
   }
 });
@@ -501,6 +529,13 @@ function animate(nowMs) {
       (keysDown.has('ArrowUp') || keysDown.has('w') ? 1 : 0) -
       (keysDown.has('ArrowDown') || keysDown.has('s') ? 1 : 0);
     flight.setDirectionalIntent(kx * 0.88, ky * 0.88, true, 'pointer');
+  } else if (databotMod && (typeof databotMod.bank === 'number' || typeof databotMod.climb === 'number')) {
+    const dbX = typeof databotMod.bank === 'number' ? Math.max(-1, Math.min(1, databotMod.bank)) : 0;
+    const dbY = typeof databotMod.climb === 'number' ? Math.max(-1, Math.min(1, databotMod.climb)) : 0;
+    flight.setDirectionalIntent(dbX, dbY, true, 'pointer');
+  } else if (voiceFrame && voiceFrame.active && voiceFrame.breath > 0.22) {
+    const steerX = ((voiceFrame.pitch ?? 0.5) - 0.5) * 1.1;
+    flight.setDirectionalIntent(steerX, Math.min(0.85, voiceFrame.breath), true, 'pointer');
   } else if (hands.active) {
     flight.clearIntent();
   }

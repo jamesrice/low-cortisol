@@ -518,6 +518,10 @@ window.addEventListener('keyup', (e) => {
 });
 
 // --- Host Iframe Bridge (SCENE_GUIDE.md) ---
+let databotMod = null;
+let lastDatabotWipeX = null;
+let voiceFrame = null;
+
 window.addEventListener('message', (ev) => {
   if (ev.origin !== window.location.origin) return;
   const data = ev.data;
@@ -526,6 +530,7 @@ window.addEventListener('message', (ev) => {
     if (vcamClean) setVcamClean(false, false);
     setControlsOpen(!controlsOpen);
   } else if (data.type === 'lc:stop-sensors') {
+    voiceFrame = null;
     sensors.stopAll();
     audio.disable();
     btnCamera.classList.remove('is-active', 'is-loading');
@@ -534,6 +539,32 @@ window.addEventListener('message', (ev) => {
     updateSensorStatusTag();
   } else if (data.type === 'lc:vcam-mode') {
     setVcamClean(Boolean(data.active), false);
+  } else if (data.type === 'lc:set-audio') {
+    const want = Boolean(data.enabled);
+    if (btnAudio.classList.contains('is-active') !== want) handleToggleAudio();
+  } else if (data.type === 'lc:set-webcam') {
+    const want = Boolean(data.enabled);
+    if (Boolean(sensors.cameraActive) !== want) void handleToggleCamera();
+  } else if (data.type === 'lc:voice-frame') {
+    voiceFrame = data.active ? data : null;
+  } else if (data.type === 'lc:databot-mod') {
+    if (!data.active) {
+      databotMod = null;
+      lastDatabotWipeX = null;
+      if (rangeEvap) evapRate = Number(rangeEvap.value);
+      return;
+    }
+    databotMod = data.values && typeof data.values === 'object' ? data.values : {};
+    if (typeof databotMod.evap === 'number') {
+      evapRate = Math.max(0, Math.min(0.06, databotMod.evap));
+    }
+    if (Array.isArray(data.triggers) && data.triggers.includes('clear')) {
+      renderer.clearFog();
+      droplets.clear();
+      approxFogLevel = 0;
+      activeDoodleStrokes.length = 0;
+      showPhrase('Mirror cleared · Databot', 1500);
+    }
   }
 });
 
@@ -620,7 +651,7 @@ function tick(nowMs) {
   // 1. Update Face + Hand MediaPipe vision on new webcam frames
   const { face, hands } = sensors.updateVision(nowMs, vpW, vpH, mirrorVideo);
 
-  // 2. Evaluate 3-sensor Breath Fusion
+  // 2. Evaluate 3-sensor Breath Fusion (optionally blended with Databot humidity/CO2 fog)
   const breath = evaluateBreathFusion({
     audio: sensors.latestAudio,
     face,
@@ -628,6 +659,25 @@ function tick(nowMs) {
     manualBlow: spaceBlowHeld || uiBlowHeld,
     requireFaceGate,
   });
+
+  if (databotMod && typeof databotMod.fog === 'number' && databotMod.fog > 0.08) {
+    breath.blowing = true;
+    breath.intensity = Math.max(breath.intensity, Math.min(1, databotMod.fog));
+    breath.radius = Math.max(breath.radius, 0.28 + databotMod.fog * 0.22);
+    if (!face?.present) {
+      breath.originX = 0.5;
+      breath.originY = 0.52;
+    }
+  }
+  if (voiceFrame && voiceFrame.active && voiceFrame.breath > 0.14) {
+    breath.blowing = true;
+    breath.intensity = Math.max(breath.intensity, Math.min(1, voiceFrame.breath));
+    breath.radius = Math.max(breath.radius, 0.26 + voiceFrame.breath * 0.24);
+    if (!face?.present) {
+      breath.originX = 0.5;
+      breath.originY = 0.52;
+    }
+  }
 
   if (breath.blowing) {
     approxFogLevel = Math.min(1, approxFogLevel + breath.intensity * dt * 0.55);
@@ -717,6 +767,26 @@ function tick(nowMs) {
   }
 
   // Pointer / Touch brushes
+  if (databotMod && typeof databotMod.wipeX === 'number') {
+    const wx = Math.max(0.08, Math.min(0.92, databotMod.wipeX));
+    const wy = 0.5 + Math.sin(timeSec * 0.9) * 0.14;
+    if (lastDatabotWipeX !== null && Math.abs(wx - lastDatabotWipeX) > 0.004) {
+      const speed = Math.abs(wx - lastDatabotWipeX) / dt;
+      maxWipeSpeed = Math.max(maxWipeSpeed, speed);
+      brushes.push({
+        x0: lastDatabotWipeX,
+        y0: wy,
+        x1: wx,
+        y1: wy,
+        radius: 0.075,
+        strength: 0.85,
+        streak: Math.min(0.6, speed * 0.22),
+        isDoodle: false,
+      });
+    }
+    lastDatabotWipeX = wx;
+  }
+
   for (const p of activePointers.values()) {
     const dist = Math.hypot(p.x - p.prevX, p.y - p.prevY);
     const speed = dist / dt;

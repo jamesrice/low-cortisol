@@ -134,8 +134,8 @@ export const LOW_CORTISOL_SCENES: ReadonlyArray<SceneDescriptor> = [
   },
   {
     id: 'yeti',
-    name: 'Yeti & Bigfoot',
-    subtitle: 'Scarred gentle giant · pet fur to calm & nurture',
+    name: 'Cryptid',
+    subtitle: 'Yeti or Bigfoot · pet fur to calm & nurture',
     motionTracker: 'standalone-hands',
     gallery: {
       backdropSrc: '/gallery/yeti-backdrop.webp',
@@ -260,7 +260,7 @@ export function resolveSceneFromQuery(param: string | null | undefined): LowCort
   if (normalized === 'dog' || normalized === 'fur' || normalized === 'dog-fur' || normalized === 'petting') return 'dog';
   if (normalized === 'film' || normalized === 'film-bloom' || normalized === 'bloom' || normalized === 'lake') return 'film';
   if (normalized === 'rocky' || normalized === 'eridian' || normalized === 'hail-mary') return 'rocky';
-  if (normalized === 'yeti' || normalized === 'bigfoot' || normalized === 'sasquatch') return 'yeti';
+  if (normalized === 'cryptid' || normalized === 'yeti' || normalized === 'bigfoot' || normalized === 'sasquatch') return 'yeti';
   if (
     normalized === 'stephenson' ||
     normalized === 'stephenson-bot' ||

@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Yeti — Low Cortisol</title>
+    <title>Cryptid — Low Cortisol</title>
     <style>
       :root {
         --bg: #0c1118;
@@ -69,8 +69,9 @@
         -webkit-backdrop-filter: blur(16px);
       }
 
-      body.embedded #standalone-bar {
-        display: none;
+      body.embedded #standalone-bar,
+      body.embedded .sensory-dock {
+        display: none !important;
       }
 
       .standalone-title {
@@ -316,8 +317,8 @@
     <canvas id="hand-overlay" aria-hidden="true"></canvas>
 
     <div id="standalone-bar">
-      <span class="standalone-title">Yeti</span>
-      <button id="btn-standalone-controls" type="button" class="panel-btn">Controls</button>
+      <span class="standalone-title">Cryptid</span>
+      <button id="btn-standalone-controls" type="button" class="panel-btn">Options</button>
     </div>
 
     <div class="sensory-dock" aria-label="Hand tracking and audio controls">
@@ -358,7 +359,7 @@
       </button>
     </div>
 
-    <aside id="controls-panel" aria-label="Yeti controls">
+    <aside id="controls-panel" aria-label="Cryptid options">
       <div>
         <div class="section-label">
           <span>Mood</span>
@@ -368,9 +369,9 @@
       </div>
 
       <div>
-        <div class="section-label">Coat</div>
+        <div class="section-label">Cryptid</div>
         <div class="segmented">
-          <button id="btn-coat-yeti" type="button" class="panel-btn active">Alpine Yeti</button>
+          <button id="btn-coat-yeti" type="button" class="panel-btn active">Yeti</button>
           <button id="btn-coat-bigfoot" type="button" class="panel-btn">Bigfoot</button>
         </div>
       </div>

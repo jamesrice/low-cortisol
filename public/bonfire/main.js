@@ -482,6 +482,9 @@ canvas.addEventListener(
 );
 
 // --- Parent Host PostMessage Bridge & Sensor Cleanup ---
+let databotMod = null;
+let voiceFrame = null;
+
 window.addEventListener('message', (ev) => {
   if (ev.origin !== window.location.origin) return;
   const data = ev.data;
@@ -489,11 +492,40 @@ window.addEventListener('message', (ev) => {
   if (data.type === 'lc:toggle-controls') {
     setControlsOpen(!controlsOpen);
   } else if (data.type === 'lc:stop-sensors') {
+    voiceFrame = null;
     sensors.stopAll();
     audio.stop();
     syncMicBtn();
     syncHandsBtn();
     syncAudioBtn();
+  } else if (data.type === 'lc:set-audio') {
+    const want = Boolean(data.enabled);
+    if (Boolean(audio.enabled) !== want && btnAudio) btnAudio.click();
+  } else if (data.type === 'lc:set-webcam') {
+    const want = Boolean(data.enabled);
+    if (Boolean(sensors.camActive) !== want && !sensors.camLoading && btnHands) btnHands.click();
+  } else if (data.type === 'lc:voice-frame') {
+    voiceFrame = data.active ? data : null;
+    if (data.active && data.puff) {
+      runLogSettle((Math.random() - 0.5) * 0.3, (Math.random() - 0.5) * 0.3);
+    }
+  } else if (data.type === 'lc:databot-mod') {
+    if (!data.active) {
+      databotMod = null;
+      if (rangeIntensity) state.baseIntensity = clamp(Number(rangeIntensity.value), 0.28, 1.0);
+      if (rangeDrift) state.emberDrift = clamp(Number(rangeDrift.value), 0.1, 1.0);
+      return;
+    }
+    databotMod = data.values && typeof data.values === 'object' ? data.values : {};
+    if (typeof databotMod.intensity === 'number') {
+      state.baseIntensity = clamp(databotMod.intensity, 0.28, 1.0);
+    }
+    if (typeof databotMod.drift === 'number') {
+      state.emberDrift = clamp(databotMod.drift, 0.1, 1.0);
+    }
+    if (Array.isArray(data.triggers) && data.triggers.includes('settle')) {
+      runLogSettle((Math.random() - 0.5) * 0.35, (Math.random() - 0.5) * 0.35);
+    }
   }
 });
 
@@ -521,8 +553,10 @@ function tick(nowMs) {
   // Poll webcam hand warmth if active
   const hand = sensors.updateHand(nowMs);
 
-  // Combine breath mic stoking + Hold-to-Stoke button / Spacebar
-  const stoke = Math.max(manualStokeHeld ? 0.92 : 0, sensors.breathStoke);
+  // Combine breath mic stoking + Hold-to-Stoke button / Spacebar + Databot CO2 + Universal Voice
+  const dbStoke = databotMod && typeof databotMod.stoke === 'number' ? clamp(databotMod.stoke, 0, 1) : 0;
+  const voiceStoke = voiceFrame ? clamp(Math.max(voiceFrame.breath || 0, (voiceFrame.level || 0) * 0.6), 0, 1) : 0;
+  const stoke = Math.max(manualStokeHeld ? 0.92 : 0, sensors.breathStoke, dbStoke, voiceStoke);
 
   // Determine active spark-stirring swirl source (webcam hand takes priority when visible, else mouse/touch)
   const swirlActive = hand.active || pointerHoverActive;

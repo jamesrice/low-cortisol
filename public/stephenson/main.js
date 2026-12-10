@@ -525,16 +525,59 @@ canvas.addEventListener(
 );
 
 // --- Parent App postMessage Bridge (Controls Drawer & Sensor Hygiene) ---
+let databotMod = null;
+let voiceFrame = null;
+
 window.addEventListener('message', (ev) => {
   if (ev.origin !== window.location.origin) return;
   if (ev.data && typeof ev.data === 'object') {
     if (ev.data.type === 'lc:toggle-controls') {
       setControlsOpen(!controlsOpen);
     } else if (ev.data.type === 'lc:stop-sensors') {
+      voiceFrame = null;
       hands.stop();
       syncHandsButton(false, false);
       audio.setMuted(true);
       syncAudioButton(false);
+    } else if (ev.data.type === 'lc:set-audio') {
+      const want = Boolean(ev.data.enabled);
+      if (btnAudio && btnAudio.classList.contains('is-active') !== want) btnAudio.click();
+    } else if (ev.data.type === 'lc:set-webcam') {
+      const want = Boolean(ev.data.enabled);
+      if (Boolean(hands.active) !== want && btnHands) btnHands.click();
+    } else if (ev.data.type === 'lc:voice-frame') {
+      voiceFrame = ev.data.active ? ev.data : null;
+      if (ev.data.active && ev.data.puff) {
+        const res = engine.triggerBreakthrough();
+        if (res.action === 'converged') {
+          audio.playBreakthroughChord(engine.state.epochId);
+          burstSparks(rig.specimenGroup.position, 44, 1.35);
+        } else {
+          audio.playEpochShift(engine.state.epochId);
+          burstSparks(rig.specimenGroup.position, 22, 0.85);
+        }
+        showPhrase(res.line, 4.5);
+      }
+    } else if (ev.data.type === 'lc:databot-mod') {
+      if (!ev.data.active) {
+        databotMod = null;
+        return;
+      }
+      databotMod = ev.data.values && typeof ev.data.values === 'object' ? ev.data.values : {};
+      if (typeof databotMod.zoom === 'number') {
+        targetDistance = Math.max(2.6, Math.min(7.2, databotMod.zoom));
+      }
+      if (Array.isArray(ev.data.triggers) && ev.data.triggers.includes('breakthrough')) {
+        const res = engine.triggerBreakthrough();
+        if (res.action === 'converged') {
+          audio.playBreakthroughChord(engine.state.epochId);
+          burstSparks(rig.specimenGroup.position, 44, 1.35);
+        } else {
+          audio.playEpochShift(engine.state.epochId);
+          burstSparks(rig.specimenGroup.position, 22, 0.85);
+        }
+        showPhrase(res.line, 4.5);
+      }
     }
   }
 });
@@ -664,7 +707,35 @@ function animate(now) {
   // 2. Continuous audio bed modulation
   audio.updateContinuous(dt, engine.state);
 
-  // 3. Smooth gaze & scrub decay
+  // 3. Smooth gaze & scrub decay (plus Databot kinetic discovery surge & orbit)
+  if (databotMod) {
+    if (typeof databotMod.orbit === 'number') {
+      targetAzimuth += (databotMod.orbit * 0.95 + DEFAULT_AZIMUTH - targetAzimuth) * Math.min(1, dt * 3.0);
+      gazeTarget.set(databotMod.orbit * 0.75, gazeTarget.y);
+    }
+    if (typeof databotMod.scrub === 'number' && databotMod.scrub > 0.14) {
+      scrubTargetWorld.copy(rig.specimenGroup.position);
+      scrubTargetActive = true;
+      scrubDecayTimer = 0.25;
+      const res = engine.scrubComputation(databotMod.scrub * 1.45, dt);
+      if (res.convergedNow) {
+        audio.playBreakthroughChord(engine.state.epochId);
+        burstSparks(rig.specimenGroup.position, 42, 1.3);
+        showPhrase(res.line, 4.6);
+      }
+    }
+  }
+  if (voiceFrame && voiceFrame.active && voiceFrame.level > 0.16) {
+    scrubTargetWorld.copy(rig.specimenGroup.position);
+    scrubTargetActive = true;
+    scrubDecayTimer = 0.25;
+    const res = engine.scrubComputation(voiceFrame.level * 1.35, dt);
+    if (res.convergedNow) {
+      audio.playBreakthroughChord(engine.state.epochId);
+      burstSparks(rig.specimenGroup.position, 42, 1.3);
+      showPhrase(res.line, 4.6);
+    }
+  }
   currentGaze.lerp(gazeTarget, Math.min(1, dt * 5));
   if (scrubDecayTimer > 0) {
     scrubDecayTimer -= dt;

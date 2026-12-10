@@ -1,6 +1,12 @@
-import { Hand, LayoutGrid, SlidersHorizontal, Sparkles, Trash2, Video, VideoOff, Volume2, VolumeX } from 'lucide-react';
+import {
+  LayoutGrid,
+  SlidersHorizontal,
+  Sparkles,
+  Trash2,
+  Volume2,
+  VolumeX,
+} from 'lucide-react';
 import type { ElectricPaletteId, SimConfig, StringPresetId } from '../physics/electricString';
-import type { CameraViewMode, SkeletonStyle } from '../renderer/canvasRenderer';
 import type { LowCortisolSceneId } from './sceneCatalog';
 import { ScenePicker } from './ScenePicker';
 
@@ -18,8 +24,8 @@ export interface HudOverlayProps {
   onOpenGallery: () => void;
   mode: InteractionMode;
   onModeChange: (mode: InteractionMode) => void;
-  controlsOpen: boolean;
-  onToggleControls: () => void;
+  optionsOpen: boolean;
+  onToggleOptions: () => void;
   palette: ElectricPaletteId;
   onPaletteChange: (palette: ElectricPaletteId) => void;
   activePreset: StringPresetId | null;
@@ -29,14 +35,7 @@ export interface HudOverlayProps {
   config: SimConfig;
   onConfigChange: (patch: Partial<SimConfig>) => void;
   handsActive: boolean;
-  handsLoading: boolean;
   handsCount: number;
-  onToggleHands: () => void;
-  cameraViewMode: CameraViewMode;
-  onCameraViewModeChange: (mode: CameraViewMode) => void;
-  onCycleCameraViewMode: () => void;
-  skeletonStyle: SkeletonStyle;
-  onSkeletonStyleChange: (style: SkeletonStyle) => void;
   audioEnabled: boolean;
   onToggleAudio: () => void;
   toastMessage: string | null;
@@ -58,20 +57,14 @@ const PRESET_OPTIONS: ReadonlyArray<{ id: StringPresetId; label: string }> = [
   { id: 'prism', label: 'Prism' },
 ];
 
-const CAMERA_VIEW_OPTIONS: ReadonlyArray<{ id: CameraViewMode; label: string }> = [
-  { id: 'full', label: 'Full View' },
-  { id: 'dim', label: '50%' },
-  { id: 'off', label: 'Off' },
-];
-
 export function HudOverlay({
   activeScene,
   onSelectScene,
   onOpenGallery,
   mode,
   onModeChange,
-  controlsOpen,
-  onToggleControls,
+  optionsOpen,
+  onToggleOptions,
   palette,
   onPaletteChange,
   activePreset,
@@ -81,14 +74,7 @@ export function HudOverlay({
   config,
   onConfigChange,
   handsActive,
-  handsLoading,
   handsCount,
-  onToggleHands,
-  cameraViewMode,
-  onCameraViewModeChange,
-  onCycleCameraViewMode,
-  skeletonStyle,
-  onSkeletonStyleChange,
   audioEnabled,
   onToggleAudio,
   toastMessage,
@@ -110,30 +96,32 @@ export function HudOverlay({
 
   return (
     <>
-      {/* Top-Left Low-Cortisol Glass HUD */}
+      {/* Top-Left World Bar: Explore · Scene Picker · Strum/Draw · Options · Universal Audio Output */}
       <aside
-        className="fixed top-4 left-4 z-20 flex flex-col items-start gap-2 max-w-[calc(100vw-32px)] sm:max-w-[calc(100vw-150px)] pointer-events-none"
-        aria-label="Scene controls"
+        className="fixed top-4 left-4 z-30 flex flex-col items-start gap-2 max-w-[calc(100vw-136px)] sm:max-w-[calc(100vw-176px)] pointer-events-none"
+        aria-label="Scene navigation and options"
       >
         <div className="lc-glass pointer-events-auto flex items-center gap-1 p-1 rounded-xl overflow-visible">
           <button
             type="button"
             onClick={onOpenGallery}
-            aria-label="Back to scene gallery"
-            title="Scene Gallery"
-            className="inline-flex items-center justify-center w-7 h-7 rounded-lg text-[var(--muted)] hover:text-[var(--text)] hover:bg-white/8 transition-colors shrink-0 cursor-pointer"
+            aria-label="Explore all scenes"
+            title="Explore Scenes"
+            className="inline-flex items-center gap-1.5 px-2 py-1.5 text-xs font-medium rounded-lg text-[var(--muted)] hover:text-[var(--text)] hover:bg-white/8 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             <LayoutGrid className="w-3.5 h-3.5" aria-hidden="true" />
+            <span className="hidden md:inline">Explore</span>
           </button>
+
           <div className="w-px h-4 bg-[var(--glass-border)] mx-0.5 shrink-0" aria-hidden="true" />
           <ScenePicker activeScene={activeScene} onSelectScene={onSelectScene} align="left" />
-          <div className="w-px h-4 bg-[var(--glass-border)] mx-0.5 shrink-0" aria-hidden="true" />
+          <div className="w-px h-4 bg-[var(--glass-border)] mx-0.5 shrink-0 hidden sm:block" aria-hidden="true" />
 
           <button
             type="button"
             onClick={() => onModeChange('strum')}
             aria-pressed={mode === 'strum'}
-            className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+            className={`hidden sm:inline-flex px-2.5 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
               mode === 'strum'
                 ? 'bg-[var(--accent)] text-[var(--accent-ink)] font-semibold'
                 : 'text-[var(--muted)] hover:text-[var(--text)] hover:bg-white/5'
@@ -146,7 +134,7 @@ export function HudOverlay({
             type="button"
             onClick={() => onModeChange('draw')}
             aria-pressed={mode === 'draw'}
-            className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+            className={`hidden sm:inline-flex px-2.5 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
               mode === 'draw'
                 ? 'bg-[var(--accent)] text-[var(--accent-ink)] font-semibold'
                 : 'text-[var(--muted)] hover:text-[var(--text)] hover:bg-white/5'
@@ -159,27 +147,79 @@ export function HudOverlay({
 
           <button
             type="button"
-            onClick={onToggleControls}
-            aria-expanded={controlsOpen}
-            aria-controls="arc-controls-panel"
+            onClick={onToggleOptions}
+            aria-expanded={optionsOpen}
+            aria-controls="arc-options-panel"
             className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-              controlsOpen
+              optionsOpen
                 ? 'bg-[var(--accent-soft)] text-[var(--accent)] font-semibold'
                 : 'text-[var(--muted)] hover:text-[var(--text)] hover:bg-white/5'
             }`}
           >
             <SlidersHorizontal className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Controls</span>
+            <span className="hidden sm:inline">Options</span>
+          </button>
+
+          <div className="w-px h-4 bg-[var(--glass-border)] mx-0.5 shrink-0" aria-hidden="true" />
+
+          <button
+            type="button"
+            onClick={onToggleAudio}
+            aria-pressed={audioEnabled}
+            aria-label={audioEnabled ? 'Mute sound output' : 'Enable sound output'}
+            title={audioEnabled ? 'Audio Output: On (universal)' : 'Audio Output: Muted'}
+            className={`inline-flex items-center justify-center w-7 h-7 rounded-lg transition-colors shrink-0 cursor-pointer ${
+              audioEnabled
+                ? 'bg-[var(--accent)] text-[var(--accent-ink)]'
+                : 'text-[var(--muted)] hover:text-[var(--text)] hover:bg-white/8'
+            }`}
+          >
+            {audioEnabled ? (
+              <Volume2 className="w-3.5 h-3.5" aria-hidden="true" />
+            ) : (
+              <VolumeX className="w-3.5 h-3.5" aria-hidden="true" />
+            )}
           </button>
         </div>
 
-        {/* Collapsible Low-Cortisol Controls Drawer */}
-        {controlsOpen && (
+        {/* Collapsible Scene Options Drawer */}
+        {optionsOpen && (
           <section
-            id="arc-controls-panel"
-            className="lc-glass pointer-events-auto w-[min(308px,calc(100vw-32px))] p-3.5 rounded-xl flex flex-col gap-3 text-xs max-h-[calc(100vh-110px)] overflow-y-auto"
-            aria-label="Electric string parameters"
+            id="arc-options-panel"
+            className="lc-glass pointer-events-auto w-[min(308px,calc(100vw-24px))] p-3.5 rounded-xl flex flex-col gap-3 text-xs max-h-[calc(100vh-92px)] overflow-y-auto"
+            aria-label="Arc String scene options"
           >
+            {/* Mobile Strum/Draw Switcher */}
+            <div className="flex sm:hidden flex-col gap-1.5">
+              <strong className="font-medium text-[var(--text)]">Interaction Mode</strong>
+              <div className="grid grid-cols-2 gap-1 p-1 rounded-lg bg-black/35">
+                <button
+                  type="button"
+                  onClick={() => onModeChange('strum')}
+                  aria-pressed={mode === 'strum'}
+                  className={`py-1.5 px-2 text-[11px] rounded-md transition-colors cursor-pointer ${
+                    mode === 'strum'
+                      ? 'bg-[var(--accent-soft)] text-[var(--accent)] font-semibold'
+                      : 'text-[var(--muted)] hover:text-[var(--text)]'
+                  }`}
+                >
+                  Strum
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onModeChange('draw')}
+                  aria-pressed={mode === 'draw'}
+                  className={`py-1.5 px-2 text-[11px] rounded-md transition-colors cursor-pointer ${
+                    mode === 'draw'
+                      ? 'bg-[var(--accent-soft)] text-[var(--accent)] font-semibold'
+                      : 'text-[var(--muted)] hover:text-[var(--text)]'
+                  }`}
+                >
+                  Draw
+                </button>
+              </div>
+            </div>
+
             {/* Electric Palette */}
             <div className="flex flex-col gap-1.5">
               <div className="flex items-center justify-between text-[var(--muted)]">
@@ -229,7 +269,7 @@ export function HudOverlay({
             </div>
 
             {/* Physics Sliders */}
-            <div className="flex flex-col gap-2.5 pt-1 border-t border-[var(--glass-border)]">
+            <div className="flex flex-col gap-2.5 pt-2 border-t border-[var(--glass-border)]">
               <label className="flex flex-col gap-1">
                 <span className="flex items-center justify-between text-[var(--muted)]">
                   <strong className="font-medium text-[var(--text)]">String Tension</strong>
@@ -295,59 +335,6 @@ export function HudOverlay({
               </label>
             </div>
 
-            {/* Hand Skeleton & Self-View Camera */}
-            <div className="flex flex-col gap-2 pt-1 border-t border-[var(--glass-border)]">
-              <div className="flex items-center justify-between text-[var(--muted)]">
-                <strong className="font-medium text-[var(--text)]">Hand Overlay</strong>
-              </div>
-              <div className="grid grid-cols-2 gap-1 p-1 rounded-lg bg-black/35">
-                <button
-                  type="button"
-                  onClick={() => onSkeletonStyleChange('tracker')}
-                  aria-pressed={skeletonStyle === 'tracker'}
-                  className={`py-1.5 px-2 text-[11px] rounded-md transition-colors whitespace-nowrap cursor-pointer ${
-                    skeletonStyle === 'tracker'
-                      ? 'bg-[var(--accent-soft)] text-[var(--accent)] font-semibold'
-                      : 'text-[var(--muted)] hover:text-[var(--text)]'
-                  }`}
-                >
-                  Tracker Rig
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onSkeletonStyleChange('gossamer')}
-                  aria-pressed={skeletonStyle === 'gossamer'}
-                  className={`py-1.5 px-2 text-[11px] rounded-md transition-colors whitespace-nowrap cursor-pointer ${
-                    skeletonStyle === 'gossamer'
-                      ? 'bg-[var(--accent-soft)] text-[var(--accent)] font-semibold'
-                      : 'text-[var(--muted)] hover:text-[var(--text)]'
-                  }`}
-                >
-                  Gossamer
-                </button>
-              </div>
-              <div className="flex items-center justify-between text-[var(--muted)] pt-0.5">
-                <strong className="font-medium text-[var(--text)]">Camera View</strong>
-              </div>
-              <div className="grid grid-cols-3 gap-1 p-1 rounded-lg bg-black/35">
-                {CAMERA_VIEW_OPTIONS.map((opt) => (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    onClick={() => onCameraViewModeChange(opt.id)}
-                    aria-pressed={cameraViewMode === opt.id}
-                    className={`py-1.5 px-1.5 text-[11px] rounded-md transition-colors whitespace-nowrap cursor-pointer ${
-                      cameraViewMode === opt.id
-                        ? 'bg-[var(--accent-soft)] text-[var(--accent)] font-semibold'
-                        : 'text-[var(--muted)] hover:text-[var(--text)]'
-                    }`}
-                  >
-                    {opt.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-
             {/* Action Row */}
             <div className="flex gap-1.5 pt-1">
               <button
@@ -368,7 +355,7 @@ export function HudOverlay({
               </button>
             </div>
 
-            {/* Quiet Unboxed Telemetry Footer (low-cortisol style) */}
+            {/* Quiet Telemetry Footer */}
             <div className="flex items-center justify-between pt-2 border-t border-[var(--glass-border)] text-[11px] text-[var(--muted)] font-mono-nums">
               <span>{stats.stringCount} {stats.stringCount === 1 ? 'line' : 'lines'}</span>
               <span aria-hidden="true">·</span>
@@ -380,104 +367,12 @@ export function HudOverlay({
         )}
       </aside>
 
-      {/* Top-Right Sensory Dock (Webcam Hands, Video Backdrop, Ambient Audio) */}
-      <div
-        className="fixed top-[66px] sm:top-4 right-4 z-10 sm:z-20 flex items-center gap-2 pointer-events-none"
-        aria-label="Webcam and audio controls"
-      >
-        {handsActive && (
-          <button
-            type="button"
-            onClick={onCycleCameraViewMode}
-            data-camera-mode={cameraViewMode}
-            aria-pressed={cameraViewMode !== 'off'}
-            aria-label={
-              cameraViewMode === 'full'
-                ? 'Camera view: Full View (click for 50% opacity)'
-                : cameraViewMode === 'dim'
-                  ? 'Camera view: 50% Opacity (click for Off)'
-                  : 'Camera view: Off (click for Full View)'
-            }
-            title={
-              cameraViewMode === 'full'
-                ? 'Camera: Full View (click for 50% opacity)'
-                : cameraViewMode === 'dim'
-                  ? 'Camera: 50% Opacity (click for Off)'
-                  : 'Camera: Off (click for Full View)'
-            }
-            className={`lc-glass relative pointer-events-auto w-11 h-11 sm:w-10 sm:h-10 rounded-full inline-flex items-center justify-center transition-all cursor-pointer ${
-              cameraViewMode === 'full'
-                ? 'bg-[var(--accent-soft)]! border-[var(--accent-border)]! text-[var(--accent)]'
-                : cameraViewMode === 'dim'
-                  ? 'bg-[var(--accent-soft)]! border-[var(--accent-border)]! text-[var(--accent)] opacity-80'
-                  : 'text-[var(--muted)] hover:text-[var(--text)]'
-            }`}
-          >
-            {cameraViewMode === 'off' ? (
-              <VideoOff className="w-[18px] h-[18px]" aria-hidden="true" />
-            ) : (
-              <Video className="w-[18px] h-[18px]" aria-hidden="true" />
-            )}
-            <span
-              className="absolute bottom-[4px] left-1/2 -translate-x-1/2 flex gap-[3px] pointer-events-none"
-              aria-hidden="true"
-            >
-              <span
-                className={`w-[3.5px] h-[3.5px] rounded-full bg-current transition-opacity ${
-                  cameraViewMode === 'off' ? 'opacity-25' : 'opacity-95'
-                }`}
-              />
-              <span
-                className={`w-[3.5px] h-[3.5px] rounded-full bg-current transition-opacity ${
-                  cameraViewMode === 'full' ? 'opacity-95' : 'opacity-25'
-                }`}
-              />
-            </span>
-          </button>
-        )}
-
-        <button
-          type="button"
-          onClick={onToggleHands}
-          disabled={handsLoading}
-          aria-pressed={handsActive}
-          aria-label={handsActive ? 'Turn off webcam hand tracking' : 'Enable webcam hand tracking'}
-          title={handsActive ? 'Webcam Hand Tracking (On)' : 'Enable Webcam Hand Tracking'}
-          className={`lc-glass pointer-events-auto w-11 h-11 sm:w-10 sm:h-10 rounded-full inline-flex items-center justify-center transition-all cursor-pointer ${
-            handsActive
-              ? 'bg-[var(--accent)]! border-[var(--accent)]! text-[var(--accent-ink)]'
-              : 'text-[var(--muted)] hover:text-[var(--text)] hover:border-[var(--accent-border)]'
-          } ${handsLoading ? 'opacity-60' : ''}`}
-        >
-          <Hand className="w-[18px] h-[18px]" aria-hidden="true" />
-        </button>
-
-        <button
-          type="button"
-          onClick={onToggleAudio}
-          aria-pressed={audioEnabled}
-          aria-label={audioEnabled ? 'Mute electric harp audio' : 'Enable electric harp audio'}
-          title={audioEnabled ? 'Electric Harp Audio (On)' : 'Electric Harp Audio (Muted)'}
-          className={`lc-glass pointer-events-auto w-11 h-11 sm:w-10 sm:h-10 rounded-full inline-flex items-center justify-center transition-all cursor-pointer ${
-            audioEnabled
-              ? 'bg-[var(--accent)]! border-[var(--accent)]! text-[var(--accent-ink)]'
-              : 'text-[var(--muted)] hover:text-[var(--text)] hover:border-[var(--accent-border)]'
-          }`}
-        >
-          {audioEnabled ? (
-            <Volume2 className="w-[18px] h-[18px]" aria-hidden="true" />
-          ) : (
-            <VolumeX className="w-[18px] h-[18px]" aria-hidden="true" />
-          )}
-        </button>
-      </div>
-
       {/* Transient Status Toast */}
       {toastMessage && (
         <div
           role="status"
           aria-live="polite"
-          className="lc-glass fixed top-[120px] sm:top-16 right-4 z-20 px-3.5 py-2 rounded-lg text-xs text-[var(--text)] max-w-[280px] pointer-events-none"
+          className="lc-glass fixed top-16 left-1/2 -translate-x-1/2 z-20 px-3.5 py-2 rounded-lg text-xs text-[var(--text)] max-w-[320px] pointer-events-none"
         >
           {toastMessage}
         </div>

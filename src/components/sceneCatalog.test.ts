@@ -18,7 +18,7 @@ test('LOW_CORTISOL_SCENES puts Moss & Pappus first and includes all twelve scene
   assert.equal(getSceneById('moss').name, 'Moss & Pappus');
   assert.equal(getSceneById('arc').name, 'Arc String');
   assert.equal(getSceneById('rocky').name, 'Rocky');
-  assert.equal(getSceneById('yeti').name, 'Yeti & Bigfoot');
+  assert.equal(getSceneById('yeti').name, 'Cryptid');
   assert.equal(getSceneById('stephenson').name, 'Stephenson Bot');
   assert.equal(getSceneById('telomere').name, 'Telomere');
   assert.equal(getSceneById('eagle').name, 'Winter Eagle');
@@ -41,6 +41,7 @@ test('resolveSceneFromQuery maps URL aliases cleanly and defaults to moss', () =
   assert.equal(resolveSceneFromQuery('arc-string'), 'arc');
   assert.equal(resolveSceneFromQuery('rocky'), 'rocky');
   assert.equal(resolveSceneFromQuery('eridian'), 'rocky');
+  assert.equal(resolveSceneFromQuery('cryptid'), 'yeti');
   assert.equal(resolveSceneFromQuery('yeti'), 'yeti');
   assert.equal(resolveSceneFromQuery('bigfoot'), 'yeti');
   assert.equal(resolveSceneFromQuery('stephenson'), 'stephenson');

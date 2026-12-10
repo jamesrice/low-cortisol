@@ -870,7 +870,8 @@
 		}
 	</script>
 	<style id="lc-embed-nav-override">
-		html.is-embedded .hud-bar {
+		html.is-embedded .hud-bar,
+		html.is-embedded .sensory-dock {
 			display: none !important;
 		}
 		html.is-embedded .hud {
@@ -878,12 +879,8 @@
 			left: 16px !important;
 		}
 		@media (max-width: 640px) {
-			html.is-embedded .sensory-dock {
-				top: 66px !important;
-				right: 12px !important;
-			}
 			html.is-embedded .hud {
-				top: 118px !important;
+				top: 66px !important;
 				left: 12px !important;
 				max-width: calc(100vw - 24px) !important;
 			}

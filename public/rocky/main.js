@@ -545,18 +545,46 @@ window.addEventListener('keydown', (e) => {
   }
 });
 
+let databotMod = null;
+let voiceFrame = null;
+
 window.addEventListener('message', (ev) => {
   if (ev.origin !== window.location.origin) return;
   if (ev.data && typeof ev.data === 'object') {
     if (ev.data.type === 'lc:toggle-controls') {
       setControlsOpen(!controlsOpen);
     } else if (ev.data.type === 'lc:stop-sensors') {
+      voiceFrame = null;
       hands.stop();
       syncHandsButton(false, false);
       if (audio.enabled) {
         void audio.toggle().then((on) => {
           syncAudioButton(on);
         });
+      }
+    } else if (ev.data.type === 'lc:set-audio') {
+      const want = Boolean(ev.data.enabled);
+      if (Boolean(audio.enabled) !== want && btnAudio) btnAudio.click();
+    } else if (ev.data.type === 'lc:set-webcam') {
+      const want = Boolean(ev.data.enabled);
+      if (Boolean(hands.active) !== want && btnHands) btnHands.click();
+    } else if (ev.data.type === 'lc:voice-frame') {
+      voiceFrame = ev.data.active ? ev.data : null;
+      if (ev.data.active && ev.data.puff) {
+        triggerDigit(Math.random() < 0.5 ? 0 : 2, true);
+      }
+    } else if (ev.data.type === 'lc:databot-mod') {
+      if (!ev.data.active) {
+        databotMod = null;
+        return;
+      }
+      databotMod = ev.data.values && typeof ev.data.values === 'object' ? ev.data.values : {};
+      if (typeof databotMod.zoom === 'number') {
+        targetDistance = Math.max(3.2, Math.min(8.4, databotMod.zoom));
+      }
+      if (Array.isArray(ev.data.triggers) && ev.data.triggers.includes('gesture')) {
+        const nextDigit = Math.random() < 0.5 ? 0 : 2;
+        triggerDigit(nextDigit, true);
       }
     }
   }
@@ -679,6 +707,14 @@ function animate(now) {
   }
 
   // Smooth camera orbit
+  if (databotMod && (typeof databotMod.pointX === 'number' || typeof databotMod.pointY === 'number')) {
+    const px = typeof databotMod.pointX === 'number' ? databotMod.pointX : 0;
+    const py = typeof databotMod.pointY === 'number' ? databotMod.pointY : 0;
+    pointerWorld3D.set(px * 1.45, 1.45 + py * 0.85, 1.55);
+  } else if (voiceFrame && voiceFrame.active && voiceFrame.level > 0.16) {
+    const vx = ((voiceFrame.pitch ?? 0.5) - 0.5) * 1.9;
+    pointerWorld3D.set(vx, 1.35 + voiceFrame.level * 0.75, 1.55);
+  }
   camAzimuth += (targetAzimuth - camAzimuth) * Math.min(1, dt * 8);
   camElevation += (targetElevation - camElevation) * Math.min(1, dt * 8);
   camDistance += (targetDistance - camDistance) * Math.min(1, dt * 8);

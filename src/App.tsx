@@ -1,16 +1,43 @@
-import { LayoutGrid, SlidersHorizontal } from 'lucide-react';
+import { LayoutGrid, SlidersHorizontal, Sparkles, Volume2, VolumeX } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createElectricAudio, type ElectricAudioController } from './audio/electricAudio';
+import {
+  createVoiceInput,
+  type VoiceFrame,
+  type VoiceInputController,
+  type VoiceInputState,
+} from './audio/voiceInput';
+import { ControlsPanel, type ControlsInputTab } from './components/ControlsPanel';
 import { HudOverlay, type HudStats, type InteractionMode } from './components/HudOverlay';
 import {
   buildEmbeddedSceneUrl,
   getSceneById,
   hasExplicitSceneQuery,
+  LOW_CORTISOL_SCENES,
   resolveSceneFromQuery,
   type LowCortisolSceneId,
 } from './components/sceneCatalog';
 import { SceneGallery } from './components/SceneGallery';
 import { ScenePicker } from './components/ScenePicker';
+import {
+  DatabotClient,
+  isWebBluetoothSupported,
+  type DatabotClientState,
+} from './databot/databotClient';
+import {
+  DATABOT_BLUE_LED,
+  hexToDatabotLed,
+  type DatabotSample,
+} from './databot/databotProtocol';
+import {
+  collectRequiredHardwareKeys,
+  createDefaultBindingsForScene,
+  type SensorBinding,
+} from './databot/sceneBindings';
+import {
+  DatabotSensorMapper,
+  type BindingRuntimeTelemetry,
+} from './databot/sensorMapper';
 import {
   applyPreset,
   clearStrings,
@@ -33,7 +60,6 @@ import {
   type Vec2,
 } from './physics/electricString';
 import {
-  getNextCameraViewMode,
   renderElectricScene,
   type ActiveCursorVisual,
   type CameraViewMode,
@@ -106,8 +132,48 @@ export default function App() {
     return p.get('vcam') === '1' || p.get('clean') === '1';
   });
   const [mode, setMode] = useState<InteractionMode>('strum');
-  const [controlsOpen, setControlsOpen] = useState<boolean>(false);
-  const [remoteControlsOpen, setRemoteControlsOpen] = useState<boolean>(false);
+  const [optionsOpen, setOptionsOpen] = useState<boolean>(false);
+  const [remoteOptionsOpen, setRemoteOptionsOpen] = useState<boolean>(false);
+  const [inputsPanelOpen, setInputsPanelOpen] = useState<boolean>(false);
+  const [inputsActiveTab, setInputsActiveTab] = useState<ControlsInputTab>('databot');
+  const [databotPaused, setDatabotPaused] = useState<boolean>(false);
+  const [databotLedSync, setDatabotLedSync] = useState<boolean>(false);
+  const [voiceState, setVoiceState] = useState<VoiceInputState>({
+    active: false,
+    loading: false,
+    error: null,
+  });
+  const [voiceFrame, setVoiceFrame] = useState<VoiceFrame>({
+    active: false,
+    level: 0,
+    breath: 0,
+    pitch: 0.5,
+    puff: false,
+  });
+  const [voiceSensitivity, setVoiceSensitivity] = useState<number>(0.65);
+  const [webcamError, setWebcamError] = useState<string | null>(null);
+  const [databotBindingsByScene, setDatabotBindingsByScene] = useState<
+    Record<LowCortisolSceneId, SensorBinding[]>
+  >(() => {
+    const map = {} as Record<LowCortisolSceneId, SensorBinding[]>;
+    for (const scene of LOW_CORTISOL_SCENES) {
+      map[scene.id] = createDefaultBindingsForScene(scene.id);
+    }
+    return map;
+  });
+  const [databotClientState, setDatabotClientState] = useState<DatabotClientState>(() => ({
+    mode: 'off',
+    status: 'disconnected',
+    deviceName: null,
+    batteryPercent: null,
+    activeHardwareKeys: [],
+    errorMessage: null,
+    webBluetoothSupported: isWebBluetoothSupported(),
+    packetsReceived: 0,
+  }));
+  const [databotTelemetry, setDatabotTelemetry] = useState<
+    Record<string, BindingRuntimeTelemetry>
+  >({});
   const [palette, setPalette] = useState<ElectricPaletteId>('lime');
   const [activePreset, setActivePreset] = useState<StringPresetId | null>('single');
   const [config, setConfig] = useState<SimConfig>(DEFAULT_SIM_CONFIG);
@@ -141,6 +207,21 @@ export default function App() {
   const cursorVisualRef = useRef<ActiveCursorVisual | null>(null);
   const toastTimerRef = useRef<number | null>(null);
 
+  // Persistent Universal Input refs (Databot + Voice + Webcam + Audio survive scene switches)
+  const databotClientRef = useRef<DatabotClient | null>(null);
+  const databotMapperRef = useRef<DatabotSensorMapper>(new DatabotSensorMapper());
+  const databotBindingsRef = useRef<Record<LowCortisolSceneId, SensorBinding[]>>(databotBindingsByScene);
+  const inputsPanelOpenRef = useRef<boolean>(inputsPanelOpen);
+  const databotPausedRef = useRef<boolean>(databotPaused);
+  const databotLedSyncRef = useRef<boolean>(databotLedSync);
+  const arcDatabotModRef = useRef<Record<string, number> | null>(null);
+  const arcVoiceLevelRef = useRef<number>(0);
+  const lastTelemetryUiSyncMsRef = useRef<number>(0);
+  const lastVoiceUiSyncMsRef = useRef<number>(0);
+  const voiceInputRef = useRef<VoiceInputController | null>(null);
+  const universalAudioRef = useRef<boolean>(audioEnabled);
+  const universalWebcamRef = useRef<boolean>(handsActive);
+
   const showToast = useCallback((msg: string, durationMs = 3200) => {
     setToastMessage(msg);
     if (toastTimerRef.current !== null) {
@@ -150,6 +231,18 @@ export default function App() {
       setToastMessage(null);
       toastTimerRef.current = null;
     }, durationMs);
+  }, []);
+
+  const syncUniversalInputsToIframe = useCallback((win: Window | null | undefined) => {
+    if (!win) return;
+    win.postMessage(
+      { type: 'lc:set-audio', enabled: universalAudioRef.current },
+      window.location.origin
+    );
+    win.postMessage(
+      { type: 'lc:set-webcam', enabled: universalWebcamRef.current },
+      window.location.origin
+    );
   }, []);
 
   const handleSelectScene = useCallback(
@@ -167,7 +260,7 @@ export default function App() {
         next === 'mirror' ||
         next === 'bonfire'
       ) {
-        // Explicitly stop any active webcam / mic / audio streams inside the outgoing iframe before unmount
+        // Explicitly release outgoing iframe hardware tracks before unmount so incoming scene can claim them cleanly
         remoteIframeRef.current?.contentWindow?.postMessage(
           { type: 'lc:stop-sensors' },
           window.location.origin
@@ -176,30 +269,56 @@ export default function App() {
       } else if (!initialRemoteDemoRef.current || wasInGallery) {
         initialRemoteDemoRef.current = getSceneById(next).liveDemoParam ?? 'moss';
       } else {
-        // Already inside the persistent embedded WebGPU host — switch instantaneously
+        // Already inside the persistent embedded WebGPU host — switch instantaneously & keep universal inputs synced
         const win = remoteIframeRef.current?.contentWindow;
         if (win) {
           win.postMessage(
             { type: 'lc:select-scene', scene: getSceneById(next).liveDemoParam ?? 'moss' },
             window.location.origin
           );
+          window.setTimeout(() => syncUniversalInputsToIframe(win), 180);
         }
       }
       setGalleryOpen(false);
       setActiveScene(next);
-      setControlsOpen(false);
-      setRemoteControlsOpen(false);
-      if (next !== 'arc') {
-        if (handsActive) {
-          trackerRef.current?.stop();
-          setHandsActive(false);
-          setHandsCount(0);
+      setOptionsOpen(false);
+      setRemoteOptionsOpen(false);
+      setWebcamError(null);
+
+      // Sync Arc String's native audio & hand tracker to the universal state without resetting it!
+      if (next === 'arc') {
+        if (universalAudioRef.current) {
+          if (!audioRef.current) audioRef.current = createElectricAudio();
+          void audioRef.current.setEnabled(true);
         }
+        if (universalWebcamRef.current) {
+          if (!trackerRef.current) trackerRef.current = createHandTracker();
+          setHandsLoading(true);
+          void trackerRef.current
+            .start()
+            .then(() => {
+              setWebcamError(null);
+            })
+            .catch((err) => {
+              const msg =
+                err instanceof Error && err.name === 'NotAllowedError'
+                  ? 'Camera permission declined.'
+                  : 'Unable to start webcam.';
+              setWebcamError(msg);
+              universalWebcamRef.current = false;
+              setHandsActive(false);
+            })
+            .finally(() => setHandsLoading(false));
+        }
+      } else {
+        // Release Arc String's own camera & audio node while another scene owns them (keep universal toggle ON!)
+        trackerRef.current?.stop();
+        setHandsCount(0);
         if (audioRef.current?.enabled) {
           void audioRef.current.setEnabled(false);
-          setAudioEnabled(false);
         }
       }
+
       const nextUrl = new URL(window.location.href);
       nextUrl.searchParams.set('demo', next);
       if (options?.pushHistory ?? wasInGallery) {
@@ -208,7 +327,7 @@ export default function App() {
         window.history.replaceState({ view: 'scene', scene: next }, '', nextUrl.toString());
       }
     },
-    [handsActive]
+    [syncUniversalInputsToIframe]
   );
 
   const handleOpenGallery = useCallback(
@@ -217,27 +336,26 @@ export default function App() {
         { type: 'lc:stop-sensors' },
         window.location.origin
       );
-      if (handsActive) {
-        trackerRef.current?.stop();
-        setHandsActive(false);
-        setHandsCount(0);
-      }
+      trackerRef.current?.stop();
+      setHandsCount(0);
       if (audioRef.current?.enabled) {
         void audioRef.current.setEnabled(false);
-        setAudioEnabled(false);
       }
       initialRemoteDemoRef.current = null;
       galleryOpenRef.current = true;
       setGalleryOpen(true);
-      setControlsOpen(false);
-      setRemoteControlsOpen(false);
+      setOptionsOpen(false);
+      setRemoteOptionsOpen(false);
+      setInputsPanelOpen(false);
+      arcDatabotModRef.current = null;
+      arcVoiceLevelRef.current = 0;
       if (!options?.skipHistory) {
         const nextUrl = new URL(window.location.href);
         nextUrl.searchParams.delete('demo');
         window.history.pushState({ view: 'gallery' }, '', nextUrl.toString());
       }
     },
-    [handsActive]
+    []
   );
 
   // Support browser Back/Forward seamlessly between the floating gallery and scenes
@@ -254,7 +372,293 @@ export default function App() {
     return () => window.removeEventListener('popstate', onPopState);
   }, [handleOpenGallery, handleSelectScene]);
 
-  const handleToggleRemoteControls = useCallback(() => {
+  const clearRemoteDatabotMod = useCallback(() => {
+    arcDatabotModRef.current = null;
+    remoteIframeRef.current?.contentWindow?.postMessage(
+      {
+        type: 'lc:databot-mod',
+        active: false,
+        sceneId: activeSceneRef.current,
+        values: {},
+        normalized: {},
+        triggers: [],
+      },
+      window.location.origin
+    );
+  }, []);
+
+  const getActiveDatabotLed = useCallback(
+    (sceneId: LowCortisolSceneId, syncEnabled: boolean) =>
+      syncEnabled ? hexToDatabotLed(getSceneById(sceneId).gallery.accent) : DATABOT_BLUE_LED,
+    []
+  );
+
+  // Keep live Databot refs synchronized with React state
+  useEffect(() => {
+    databotBindingsRef.current = databotBindingsByScene;
+  }, [databotBindingsByScene]);
+
+  useEffect(() => {
+    inputsPanelOpenRef.current = inputsPanelOpen;
+  }, [inputsPanelOpen]);
+
+  useEffect(() => {
+    universalAudioRef.current = audioEnabled;
+  }, [audioEnabled]);
+
+  useEffect(() => {
+    universalWebcamRef.current = handsActive;
+  }, [handsActive]);
+
+  useEffect(() => {
+    databotPausedRef.current = databotPaused;
+    if (databotPaused) {
+      clearRemoteDatabotMod();
+    }
+  }, [databotPaused, clearRemoteDatabotMod]);
+
+  useEffect(() => {
+    databotLedSyncRef.current = databotLedSync;
+  }, [databotLedSync]);
+
+  // Mount persistent host-level Databot client once
+  useEffect(() => {
+    const client = new DatabotClient({
+      onStateChange: (nextState) => {
+        setDatabotClientState(nextState);
+        if (nextState.status !== 'connected') {
+          arcDatabotModRef.current = null;
+          remoteIframeRef.current?.contentWindow?.postMessage(
+            {
+              type: 'lc:databot-mod',
+              active: false,
+              sceneId: activeSceneRef.current,
+              values: {},
+              normalized: {},
+              triggers: [],
+            },
+            window.location.origin
+          );
+        }
+      },
+      onSample: (sample: DatabotSample) => {
+        const sceneId = activeSceneRef.current;
+        const bindings = databotBindingsRef.current[sceneId] ?? [];
+        const nowMs = performance.now();
+        const result = databotMapperRef.current.evaluate(sceneId, bindings, sample, nowMs / 1000);
+
+        if (inputsPanelOpenRef.current && nowMs - lastTelemetryUiSyncMsRef.current >= 75) {
+          lastTelemetryUiSyncMsRef.current = nowMs;
+          setDatabotTelemetry(result.telemetry);
+        }
+
+        if (galleryOpenRef.current || databotPausedRef.current) {
+          return;
+        }
+
+        if (sceneId === 'arc') {
+          arcDatabotModRef.current = result.packet.values;
+          if (result.packet.triggers.includes('strum')) {
+            const sim = simRef.current;
+            const w = window.innerWidth;
+            sim.strings.forEach((s, i) => {
+              const ev = exciteString(
+                sim,
+                s,
+                0.5,
+                (i % 2 === 0 ? 1 : -1) * 620,
+                0.72,
+                configRef.current,
+                w
+              );
+              audioRef.current?.triggerPluck(ev, configRef.current.reverb);
+            });
+          }
+        } else {
+          remoteIframeRef.current?.contentWindow?.postMessage(
+            result.packet,
+            window.location.origin
+          );
+        }
+      },
+    });
+
+    databotClientRef.current = client;
+    return () => {
+      client.dispose();
+      databotClientRef.current = null;
+    };
+  }, []);
+
+  // Reconfigure physical Databot sensors automatically when switching scenes or changing bindings
+  useEffect(() => {
+    const client = databotClientRef.current;
+    if (!client) return;
+    const st = client.getState();
+    if (st.mode === 'off' || st.status === 'disconnected') return;
+    const bindings = databotBindingsByScene[activeScene] ?? [];
+    const requiredKeys = collectRequiredHardwareKeys(bindings);
+    const led = getActiveDatabotLed(activeScene, databotLedSync);
+    void client.reconfigureSensors(requiredKeys, led);
+  }, [activeScene, databotBindingsByScene, databotLedSync, getActiveDatabotLed]);
+
+  // Mount persistent universal host-level Voice/Breath engine once (survives all scene switches)
+  useEffect(() => {
+    const voice = createVoiceInput({
+      onStateChange: (st) => {
+        setVoiceState(st);
+        if (!st.active) {
+          arcVoiceLevelRef.current = 0;
+          setVoiceFrame({ active: false, level: 0, breath: 0, pitch: 0.5, puff: false });
+        }
+      },
+      onFrame: (frame) => {
+        const nowMs = performance.now();
+        if (inputsPanelOpenRef.current && nowMs - lastVoiceUiSyncMsRef.current >= 60) {
+          lastVoiceUiSyncMsRef.current = nowMs;
+          setVoiceFrame(frame);
+        }
+
+        if (galleryOpenRef.current) {
+          arcVoiceLevelRef.current = 0;
+          return;
+        }
+
+        const sceneId = activeSceneRef.current;
+        if (sceneId === 'arc') {
+          arcVoiceLevelRef.current = frame.active ? frame.level : 0;
+          if (frame.active && frame.puff) {
+            const sim = simRef.current;
+            const w = window.innerWidth;
+            sim.strings.forEach((s, i) => {
+              const ev = exciteString(
+                sim,
+                s,
+                0.5,
+                (i % 2 === 0 ? 1 : -1) * 580,
+                0.68,
+                configRef.current,
+                w
+              );
+              audioRef.current?.triggerPluck(ev, configRef.current.reverb);
+            });
+          }
+        } else {
+          remoteIframeRef.current?.contentWindow?.postMessage(
+            { type: 'lc:voice-frame', ...frame },
+            window.location.origin
+          );
+        }
+      },
+    });
+    voiceInputRef.current = voice;
+    return () => {
+      voice.dispose();
+      voiceInputRef.current = null;
+    };
+  }, []);
+
+  const handleToggleVoice = useCallback(async () => {
+    const voice = voiceInputRef.current;
+    if (!voice) return;
+    if (voice.active) {
+      voice.stop();
+    } else {
+      await voice.start();
+    }
+  }, []);
+
+  const handleVoiceSensitivityChange = useCallback((val: number) => {
+    setVoiceSensitivity(val);
+    voiceInputRef.current?.setSensitivity(val);
+  }, []);
+
+  const isWideViewport = () => typeof window !== 'undefined' && window.innerWidth >= 1180;
+
+  const handleToggleInputsPanel = useCallback(() => {
+    setInputsPanelOpen((prev) => {
+      const next = !prev;
+      if (next && !isWideViewport()) {
+        setOptionsOpen(false);
+        if (remoteOptionsOpen) {
+          remoteIframeRef.current?.contentWindow?.postMessage(
+            { type: 'lc:toggle-controls' },
+            window.location.origin
+          );
+        }
+      }
+      return next;
+    });
+  }, [remoteOptionsOpen]);
+
+  const handleConnectDatabot = useCallback(
+    (showAllDevices = false) => {
+      const client = databotClientRef.current;
+      if (!client) return;
+      const bindings = databotBindingsRef.current[activeSceneRef.current] ?? [];
+      const keys = collectRequiredHardwareKeys(bindings);
+      const led = getActiveDatabotLed(activeSceneRef.current, databotLedSyncRef.current);
+      setDatabotPaused(false);
+      void client.connectBluetooth(keys, { showAllDevices, led });
+    },
+    [getActiveDatabotLed]
+  );
+
+  const handleReconnectDatabot = useCallback(() => {
+    const client = databotClientRef.current;
+    if (!client) return;
+    const bindings = databotBindingsRef.current[activeSceneRef.current] ?? [];
+    const keys = collectRequiredHardwareKeys(bindings);
+    const led = getActiveDatabotLed(activeSceneRef.current, databotLedSyncRef.current);
+    setDatabotPaused(false);
+    void client.reconnectBluetooth(keys, led);
+  }, [getActiveDatabotLed]);
+
+  const handleStartDatabotSimulator = useCallback(() => {
+    const client = databotClientRef.current;
+    if (!client) return;
+    const bindings = databotBindingsRef.current[activeSceneRef.current] ?? [];
+    const keys = collectRequiredHardwareKeys(bindings);
+    setDatabotPaused(false);
+    client.startSimulator(keys);
+  }, []);
+
+  const handleDisconnectDatabot = useCallback(() => {
+    databotClientRef.current?.disconnect();
+    databotMapperRef.current.reset();
+    setDatabotTelemetry({});
+    clearRemoteDatabotMod();
+  }, [clearRemoteDatabotMod]);
+
+  const handleCaptureRoomZero = useCallback(() => {
+    databotMapperRef.current.captureRoomZero();
+  }, []);
+
+  const handleResetDatabotBindings = useCallback(() => {
+    const sceneId = activeSceneRef.current;
+    setDatabotBindingsByScene((prev) => ({
+      ...prev,
+      [sceneId]: createDefaultBindingsForScene(sceneId),
+    }));
+  }, []);
+
+  const handleUpdateDatabotBinding = useCallback(
+    (bindingId: string, patch: Partial<SensorBinding>) => {
+      const sceneId = activeSceneRef.current;
+      setDatabotBindingsByScene((prev) => ({
+        ...prev,
+        [sceneId]: (prev[sceneId] ?? []).map((b) =>
+          b.id === bindingId ? { ...b, ...patch } : b
+        ),
+      }));
+    },
+    []
+  );
+
+  const handleToggleRemoteOptions = useCallback(() => {
+    if (!isWideViewport()) {
+      setInputsPanelOpen(false);
+    }
     const win = remoteIframeRef.current?.contentWindow;
     if (win) {
       win.postMessage({ type: 'lc:toggle-controls' }, window.location.origin);
@@ -266,9 +670,20 @@ export default function App() {
       if (ev.origin !== window.location.origin) return;
       if (ev.data && typeof ev.data === 'object') {
         if (ev.data.type === 'lc:controls-state') {
-          setRemoteControlsOpen(Boolean(ev.data.open));
+          setRemoteOptionsOpen(Boolean(ev.data.open));
         } else if (ev.data.type === 'lc:vcam-mode') {
           setVcamClean(Boolean(ev.data.active));
+        } else if (ev.data.type === 'lc:webcam-status') {
+          setHandsLoading(Boolean(ev.data.loading));
+          if (typeof ev.data.error === 'string' && ev.data.error) {
+            setWebcamError(ev.data.error);
+            if (!ev.data.active) {
+              universalWebcamRef.current = false;
+              setHandsActive(false);
+            }
+          } else if (ev.data.active) {
+            setWebcamError(null);
+          }
         }
       }
     };
@@ -276,9 +691,20 @@ export default function App() {
     return () => window.removeEventListener('message', onMessage);
   }, []);
 
-  // Global Virtual Camera broadcast hotkeys (Shift+V toggles clean OBS feed; Alt+1 Mirror, Alt+2 Arc String)
+  // Global hotkeys: Esc dismisses open drawers, Shift+V toggles clean OBS feed, Alt+1 Mirror, Alt+2 Arc String
   useEffect(() => {
     const onGlobalKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setInputsPanelOpen(false);
+        setOptionsOpen(false);
+        if (remoteOptionsOpen) {
+          remoteIframeRef.current?.contentWindow?.postMessage(
+            { type: 'lc:toggle-controls' },
+            window.location.origin
+          );
+        }
+        return;
+      }
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLSelectElement) {
         return;
       }
@@ -302,7 +728,7 @@ export default function App() {
     };
     window.addEventListener('keydown', onGlobalKey);
     return () => window.removeEventListener('keydown', onGlobalKey);
-  }, [handleSelectScene]);
+  }, [handleSelectScene, remoteOptionsOpen]);
 
   // Keep body theme class synced with active scene or selected electric palette
   useEffect(() => {
@@ -358,21 +784,6 @@ export default function App() {
     },
     [showToast]
   );
-
-  const handleCycleCameraViewMode = useCallback(() => {
-    setCameraViewMode((prev) => {
-      const next = getNextCameraViewMode(prev);
-      showToast(
-        next === 'full'
-          ? 'Camera: Full View'
-          : next === 'dim'
-            ? 'Camera: 50% Opacity'
-            : 'Camera: Off',
-        1800
-      );
-      return next;
-    });
-  }, [showToast]);
 
   useEffect(() => {
     skeletonStyleRef.current = skeletonStyle;
@@ -435,52 +846,79 @@ export default function App() {
   }, []);
 
   const handleToggleAudio = useCallback(async () => {
-    if (!audioRef.current) {
-      audioRef.current = createElectricAudio();
-    }
-    try {
-      const next = await audioRef.current.toggle();
-      setAudioEnabled(next);
-      showToast(next ? 'Electric harp audio on' : 'Audio muted', 2000);
-    } catch {
-      showToast('Web Audio unavailable in this browser');
+    const next = !universalAudioRef.current;
+    universalAudioRef.current = next;
+    setAudioEnabled(next);
+
+    if (activeSceneRef.current === 'arc') {
+      if (!audioRef.current) {
+        audioRef.current = createElectricAudio();
+      }
+      try {
+        await audioRef.current.setEnabled(next);
+        showToast(next ? 'Audio on' : 'Audio muted', 1800);
+      } catch {
+        showToast('Web Audio unavailable in this browser');
+      }
+    } else {
+      remoteIframeRef.current?.contentWindow?.postMessage(
+        { type: 'lc:set-audio', enabled: next },
+        window.location.origin
+      );
     }
   }, [showToast]);
 
   const handleToggleHands = useCallback(async () => {
+    const next = !universalWebcamRef.current;
+    universalWebcamRef.current = next;
+    setWebcamError(null);
+
+    if (activeSceneRef.current !== 'arc') {
+      setHandsActive(next);
+      setHandsLoading(next);
+      remoteIframeRef.current?.contentWindow?.postMessage(
+        { type: 'lc:set-webcam', enabled: next },
+        window.location.origin
+      );
+      window.setTimeout(() => setHandsLoading(false), 1800);
+      return;
+    }
+
     if (!trackerRef.current) {
       trackerRef.current = createHandTracker();
     }
     const tracker = trackerRef.current;
-    if (handsActive) {
+    if (!next) {
       tracker.stop();
       twoHandPinchRef.current = null;
       heldAnchorHandRef.current = null;
       setHandsActive(false);
       setHandsCount(0);
-      showToast('Webcam hand tracking off', 2000);
+      showToast('Webcam off', 1800);
       return;
     }
 
     setHandsLoading(true);
-    showToast('Starting webcam & hand model…', 4500);
+    showToast('Starting webcam & hand model…', 4000);
     try {
       await tracker.start();
       setHandsActive(true);
-      showToast('Webcam ready · Pinch two hands to draw, finger to shock', 4200);
+      showToast('Webcam ready · Pinch two hands to draw, finger to shock', 3800);
     } catch (err) {
       const message =
         err instanceof Error && err.name === 'NotAllowedError'
           ? 'Camera permission denied · Touch & mouse remain active'
           : err instanceof Error && err.name === 'NotFoundError'
-            ? 'No webcam detected · Use touch or mouse to draw & strum'
+            ? 'No webcam detected · Touch & mouse remain active'
             : 'Could not start webcam · Touch & mouse remain active';
-      showToast(message, 4200);
+      setWebcamError(message);
+      showToast(message, 4000);
+      universalWebcamRef.current = false;
       setHandsActive(false);
     } finally {
       setHandsLoading(false);
     }
-  }, [handsActive, showToast]);
+  }, [showToast]);
 
   // Mount initial preset, animation loop, keyboard shortcuts, and pointer handlers once
   useEffect(() => {
@@ -563,7 +1001,24 @@ export default function App() {
       fpsFrames += 1;
 
       const sim = simRef.current;
-      const cfg = configRef.current;
+      const baseCfg = configRef.current;
+      const dbMod = arcDatabotModRef.current;
+      const voiceBoost = arcVoiceLevelRef.current;
+      const cfg: SimConfig =
+        dbMod || voiceBoost > 0.04
+          ? {
+              tension: dbMod?.tension ?? baseCfg.tension,
+              reverb: dbMod?.reverb ?? baseCfg.reverb,
+              sparkIntensity: Math.min(
+                2.0,
+                (dbMod?.sparkIntensity ?? baseCfg.sparkIntensity) + voiceBoost * 0.55
+              ),
+              voltage: Math.min(
+                2.0,
+                (dbMod?.voltage ?? baseCfg.voltage) + voiceBoost * 0.65
+              ),
+            }
+          : baseCfg;
       const sweptTouches: SweptTouch[] = [];
 
       // 1. Collect active mouse & multi-touch swept motions (when not actively drawing or dragging an anchor)
@@ -962,6 +1417,168 @@ export default function App() {
     isMirrorScene ||
     isBonfireScene;
 
+  const databotConnected = databotClientState.status === 'connected';
+  const databotStreaming = databotConnected && !databotPaused;
+  const activeDatabotBindings = databotBindingsByScene[activeScene] ?? [];
+  const activeInputCount =
+    (databotStreaming ? 1 : 0) + (handsActive ? 1 : 0) + (voiceState.active ? 1 : 0);
+
+  const universalLeftBar = (
+    <aside
+      aria-label="Scene navigation, options, and audio output"
+      className="fixed top-4 left-4 z-30 flex flex-col items-start gap-2 max-w-[calc(100vw-136px)] sm:max-w-[calc(100vw-176px)] pointer-events-none"
+    >
+      <div className="lc-glass pointer-events-auto flex items-center gap-1 p-1 rounded-xl overflow-visible">
+        <button
+          type="button"
+          onClick={() => handleOpenGallery()}
+          aria-label="Explore all scenes"
+          title="Explore Scenes"
+          className="inline-flex items-center gap-1.5 px-2 py-1.5 text-xs font-medium rounded-lg text-[var(--muted)] hover:text-[var(--text)] hover:bg-white/8 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+        >
+          <LayoutGrid className="w-3.5 h-3.5" aria-hidden="true" />
+          <span className="hidden md:inline">Explore</span>
+        </button>
+        <div className="w-px h-4 bg-[var(--glass-border)] mx-0.5 shrink-0" aria-hidden="true" />
+        <ScenePicker activeScene={activeScene} onSelectScene={handleSelectScene} align="left" />
+        <div className="w-px h-4 bg-[var(--glass-border)] mx-0.5 shrink-0" aria-hidden="true" />
+        <button
+          type="button"
+          onClick={handleToggleRemoteOptions}
+          aria-expanded={remoteOptionsOpen}
+          className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+            remoteOptionsOpen
+              ? 'bg-[var(--accent-soft)] text-[var(--accent)] font-semibold'
+              : 'text-[var(--muted)] hover:text-[var(--text)] hover:bg-white/5'
+          }`}
+        >
+          <SlidersHorizontal className="w-3.5 h-3.5" aria-hidden="true" />
+          <span className="hidden sm:inline">Options</span>
+        </button>
+        <div className="w-px h-4 bg-[var(--glass-border)] mx-0.5 shrink-0" aria-hidden="true" />
+        <button
+          type="button"
+          onClick={handleToggleAudio}
+          aria-pressed={audioEnabled}
+          aria-label={audioEnabled ? 'Mute sound output' : 'Enable sound output'}
+          title={audioEnabled ? 'Audio Output: On (universal)' : 'Audio Output: Muted'}
+          className={`inline-flex items-center justify-center w-7 h-7 rounded-lg transition-colors shrink-0 cursor-pointer ${
+            audioEnabled
+              ? 'bg-[var(--accent)] text-[var(--accent-ink)]'
+              : 'text-[var(--muted)] hover:text-[var(--text)] hover:bg-white/8'
+          }`}
+        >
+          {audioEnabled ? (
+            <Volume2 className="w-3.5 h-3.5" aria-hidden="true" />
+          ) : (
+            <VolumeX className="w-3.5 h-3.5" aria-hidden="true" />
+          )}
+        </button>
+      </div>
+    </aside>
+  );
+
+  const universalRightControls = !galleryOpen && !vcamClean && (
+    <aside
+      aria-label="Universal input controls"
+      className="fixed top-4 right-4 z-30 flex flex-col items-end gap-2 max-w-[calc(100vw-24px)] pointer-events-none"
+    >
+      <div className="lc-glass pointer-events-auto flex items-center gap-1 p-1 rounded-xl">
+        <button
+          type="button"
+          onClick={handleToggleInputsPanel}
+          aria-expanded={inputsPanelOpen}
+          aria-controls="universal-controls-panel"
+          title="Universal Input Controls (Databot, Webcam, Voice)"
+          className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap cursor-pointer ${
+            inputsPanelOpen
+              ? 'bg-[var(--accent-soft)] text-[var(--accent)] font-semibold'
+              : activeInputCount > 0
+                ? 'text-[var(--text)] hover:bg-white/8'
+                : 'text-[var(--muted)] hover:text-[var(--text)] hover:bg-white/8'
+          }`}
+        >
+          <Sparkles
+            className="w-3.5 h-3.5 shrink-0"
+            style={
+              inputsPanelOpen || activeInputCount > 0
+                ? { color: currentSceneMeta.gallery.accent }
+                : undefined
+            }
+            aria-hidden="true"
+          />
+          <span>Controls</span>
+          {activeInputCount > 0 && (
+            <span className="inline-flex items-center gap-1 ml-0.5" aria-label={`${activeInputCount} inputs active`}>
+              {databotStreaming && (
+                <span
+                  className="w-1.5 h-1.5 rounded-full lc-db-pulse"
+                  style={{ backgroundColor: currentSceneMeta.gallery.accent }}
+                  title="Databot active"
+                />
+              )}
+              {handsActive && (
+                <span
+                  className="w-1.5 h-1.5 rounded-full"
+                  style={{ backgroundColor: currentSceneMeta.gallery.accent }}
+                  title="Webcam active"
+                />
+              )}
+              {voiceState.active && (
+                <span
+                  className="w-1.5 h-1.5 rounded-full lc-db-pulse"
+                  style={{ backgroundColor: currentSceneMeta.gallery.accent }}
+                  title="Voice active"
+                />
+              )}
+            </span>
+          )}
+        </button>
+      </div>
+
+      {inputsPanelOpen && (
+        <ControlsPanel
+          activeScene={activeScene}
+          activeTab={inputsActiveTab}
+          onSelectTab={setInputsActiveTab}
+          databotActive={databotStreaming}
+          databotProps={{
+            activeScene,
+            clientState: databotClientState,
+            bindings: activeDatabotBindings,
+            telemetry: databotTelemetry,
+            paused: databotPaused,
+            ledSyncEnabled: databotLedSync,
+            onConnectBluetooth: handleConnectDatabot,
+            onReconnectBluetooth: handleReconnectDatabot,
+            onStartSimulator: handleStartDatabotSimulator,
+            onDisconnect: handleDisconnectDatabot,
+            onTogglePaused: () => setDatabotPaused((p) => !p),
+            onCaptureRoomZero: handleCaptureRoomZero,
+            onResetBindings: handleResetDatabotBindings,
+            onUpdateBinding: handleUpdateDatabotBinding,
+            onToggleLedSync: () => setDatabotLedSync((v) => !v),
+            onPulseSimShake: () => databotClientRef.current?.pulseSimulatorShake(),
+            onPulseSimBreath: () => databotClientRef.current?.pulseSimulatorBreath(),
+          }}
+          webcamEnabled={handsActive}
+          webcamLoading={handsLoading}
+          webcamError={webcamError}
+          onToggleWebcam={() => void handleToggleHands()}
+          cameraViewMode={cameraViewMode}
+          onCameraViewModeChange={handleCameraViewModeChange}
+          skeletonStyle={skeletonStyle}
+          onSkeletonStyleChange={setSkeletonStyle}
+          voiceState={voiceState}
+          voiceFrame={voiceFrame}
+          voiceSensitivity={voiceSensitivity}
+          onVoiceSensitivityChange={handleVoiceSensitivityChange}
+          onToggleVoice={() => void handleToggleVoice()}
+        />
+      )}
+    </aside>
+  );
+
   return (
     <main
       className="relative w-full h-full overflow-hidden select-none"
@@ -1002,8 +1619,11 @@ export default function App() {
             onOpenGallery={() => handleOpenGallery()}
             mode={mode}
             onModeChange={setMode}
-            controlsOpen={controlsOpen}
-            onToggleControls={() => setControlsOpen((v) => !v)}
+            optionsOpen={optionsOpen}
+            onToggleOptions={() => {
+              if (!isWideViewport()) setInputsPanelOpen(false);
+              setOptionsOpen((v) => !v);
+            }}
             palette={palette}
             onPaletteChange={handlePaletteChange}
             activePreset={activePreset}
@@ -1013,14 +1633,7 @@ export default function App() {
             config={config}
             onConfigChange={handleConfigChange}
             handsActive={handsActive}
-            handsLoading={handsLoading}
             handsCount={handsCount}
-            onToggleHands={handleToggleHands}
-            cameraViewMode={cameraViewMode}
-            onCameraViewModeChange={handleCameraViewModeChange}
-            onCycleCameraViewMode={handleCycleCameraViewMode}
-            skeletonStyle={skeletonStyle}
-            onSkeletonStyleChange={setSkeletonStyle}
             audioEnabled={audioEnabled}
             onToggleAudio={handleToggleAudio}
             toastMessage={toastMessage}
@@ -1052,7 +1665,7 @@ export default function App() {
                 : isMirrorScene
                   ? 'Fogged Mirror — Low Cortisol'
                   : isYetiScene
-                    ? 'Yeti & Bigfoot — Low Cortisol'
+                    ? 'Cryptid — Low Cortisol'
                     : isStephensonScene
                       ? 'Stephenson Bot — Low Cortisol'
                       : isTelomereScene
@@ -1078,6 +1691,12 @@ export default function App() {
                           ? '/eagle/index.html'
                           : '/rocky/index.html'
             }
+            onLoad={() => {
+              window.setTimeout(
+                () => syncUniversalInputsToIframe(remoteIframeRef.current?.contentWindow),
+                200
+              );
+            }}
             className={`fixed inset-0 w-full h-full border-0 ${
               isBonfireScene
                 ? 'bg-[#080a0f]'
@@ -1095,44 +1714,7 @@ export default function App() {
             }`}
             allow="camera; microphone; autoplay"
           />
-          {!vcamClean && (
-            <aside
-              aria-label="Scene navigation"
-              className="fixed top-4 left-4 z-30 flex flex-col items-start gap-2 max-w-[calc(100vw-32px)] pointer-events-none"
-            >
-              <div className="lc-glass pointer-events-auto flex items-center gap-1 p-1 rounded-xl overflow-visible">
-                <button
-                  type="button"
-                  onClick={() => handleOpenGallery()}
-                  aria-label="Back to scene gallery"
-                  title="Scene Gallery"
-                  className="inline-flex items-center justify-center w-7 h-7 rounded-lg text-[var(--muted)] hover:text-[var(--text)] hover:bg-white/8 transition-colors shrink-0 cursor-pointer"
-                >
-                  <LayoutGrid className="w-3.5 h-3.5" aria-hidden="true" />
-                </button>
-                <div className="w-px h-4 bg-[var(--glass-border)] mx-0.5 shrink-0" aria-hidden="true" />
-                <ScenePicker
-                  activeScene={activeScene}
-                  onSelectScene={handleSelectScene}
-                  align="left"
-                />
-                <div className="w-px h-4 bg-[var(--glass-border)] mx-0.5 shrink-0" aria-hidden="true" />
-                <button
-                  type="button"
-                  onClick={handleToggleRemoteControls}
-                  aria-expanded={remoteControlsOpen}
-                  className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                    remoteControlsOpen
-                      ? 'bg-[var(--accent-soft)] text-[var(--accent)] font-semibold'
-                      : 'text-[var(--muted)] hover:text-[var(--text)] hover:bg-white/5'
-                  }`}
-                >
-                  <SlidersHorizontal className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>Controls</span>
-                </button>
-              </div>
-            </aside>
-          )}
+          {!vcamClean && universalLeftBar}
         </>
       ) : (
         <>
@@ -1146,54 +1728,23 @@ export default function App() {
             )}
             onLoad={() => {
               const targetDemo = currentSceneMeta.liveDemoParam ?? 'moss';
+              const win = remoteIframeRef.current?.contentWindow;
               if (targetDemo !== initialRemoteDemoRef.current) {
-                remoteIframeRef.current?.contentWindow?.postMessage(
+                win?.postMessage(
                   { type: 'lc:select-scene', scene: targetDemo },
                   window.location.origin
                 );
               }
+              window.setTimeout(() => syncUniversalInputsToIframe(win), 260);
             }}
             className="fixed inset-0 w-full h-full border-0 bg-black"
             allow="camera; microphone; autoplay"
           />
-          <aside
-            aria-label="Scene navigation"
-            className="fixed top-4 left-4 z-30 flex flex-col items-start gap-2 max-w-[calc(100vw-32px)] pointer-events-none"
-          >
-            <div className="lc-glass pointer-events-auto flex items-center gap-1 p-1 rounded-xl overflow-visible">
-              <button
-                type="button"
-                onClick={() => handleOpenGallery()}
-                aria-label="Back to scene gallery"
-                title="Scene Gallery"
-                className="inline-flex items-center justify-center w-7 h-7 rounded-lg text-[var(--muted)] hover:text-[var(--text)] hover:bg-white/8 transition-colors shrink-0 cursor-pointer"
-              >
-                <LayoutGrid className="w-3.5 h-3.5" aria-hidden="true" />
-              </button>
-              <div className="w-px h-4 bg-[var(--glass-border)] mx-0.5 shrink-0" aria-hidden="true" />
-              <ScenePicker
-                activeScene={activeScene}
-                onSelectScene={handleSelectScene}
-                align="left"
-              />
-              <div className="w-px h-4 bg-[var(--glass-border)] mx-0.5 shrink-0" aria-hidden="true" />
-              <button
-                type="button"
-                onClick={handleToggleRemoteControls}
-                aria-expanded={remoteControlsOpen}
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                  remoteControlsOpen
-                    ? 'bg-[var(--accent-soft)] text-[var(--accent)] font-semibold'
-                    : 'text-[var(--muted)] hover:text-[var(--text)] hover:bg-white/5'
-                }`}
-              >
-                <SlidersHorizontal className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Controls</span>
-              </button>
-            </div>
-          </aside>
+          {!vcamClean && universalLeftBar}
         </>
       )}
+
+      {universalRightControls}
     </main>
   );
 }
