@@ -274,10 +274,78 @@ a:focus-visible {
   z-index: 10;
   display: grid;
   place-items: center;
+  padding-top: clamp(46px, 6.5vh, 72px);
   perspective: 1450px;
-  perspective-origin: 50% 48%;
+  perspective-origin: 50% 50%;
   overflow: visible;
   cursor: grab;
+}
+
+.lc-gallery-wisp-note {
+  margin: 0;
+  max-width: min(64ch, calc(100vw - 40px));
+  text-align: center;
+  font-size: clamp(0.73rem, 1.05vw, 0.84rem);
+  font-weight: 400;
+  line-height: 1.62;
+  letter-spacing: 0.025em;
+  color: color-mix(in srgb, var(--gallery-accent, #a6ea57) 24%, rgba(234, 242, 238, 0.84));
+  text-shadow:
+    0 1px 14px rgba(0, 0, 0, 0.72),
+    0 0 26px color-mix(in srgb, var(--gallery-accent, #a6ea57) 26%, transparent);
+  transition: color 0.9s ease, text-shadow 0.9s ease;
+  will-change: transform, opacity, filter;
+}
+
+.lc-wisp-phrase {
+  display: inline;
+  animation: lcWispBreath 12s ease-in-out infinite;
+}
+
+.lc-wisp-phrase-2 {
+  animation-delay: -4s;
+}
+
+.lc-wisp-phrase-3 {
+  animation-delay: -8s;
+}
+
+.lc-gallery-wisp-note:hover .lc-wisp-phrase {
+  animation-play-state: paused;
+  opacity: 1;
+}
+
+@keyframes lcWispBreath {
+  0%, 100% {
+    opacity: 0.98;
+  }
+  42% {
+    opacity: 0.80;
+  }
+  58% {
+    opacity: 0.72;
+  }
+  76% {
+    opacity: 0.94;
+  }
+}
+
+.lc-gallery-wisp-link {
+  color: color-mix(in srgb, var(--gallery-accent, #a6ea57) 84%, #ffffff);
+  font-weight: 500;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+  text-decoration-color: color-mix(in srgb, var(--gallery-accent, #a6ea57) 48%, transparent);
+  transition: color 0.6s ease, text-decoration-color 0.25s ease, text-shadow 0.25s ease;
+  cursor: pointer;
+}
+
+.lc-gallery-wisp-link:hover,
+.lc-gallery-wisp-link:focus-visible {
+  color: #ffffff;
+  text-decoration-color: var(--gallery-accent, #a6ea57);
+  text-shadow: 0 0 16px color-mix(in srgb, var(--gallery-accent, #a6ea57) 70%, transparent);
 }
 
 .lc-gallery-stage:active {

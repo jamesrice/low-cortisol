@@ -35,6 +35,9 @@ export function SceneGallery({ initialSceneId = 'moss', onEnterScene }: SceneGal
   const backdropRefs = useRef<Array<HTMLImageElement | null>>([]);
   const foregroundRefs = useRef<Array<HTMLImageElement | null>>([]);
   const titleRefs = useRef<Array<HTMLDivElement | null>>([]);
+  const noteRef = useRef<HTMLParagraphElement | null>(null);
+  const noteHoveredRef = useRef<boolean>(false);
+  const noteHoverSmoothRef = useRef<number>(0);
 
   const posRef = useRef<number>(initialIdx);
   const targetRef = useRef<number>(initialIdx);
@@ -121,6 +124,35 @@ export function SceneGallery({ initialSceneId = 'moss', onEnterScene }: SceneGal
       const px = prefersReduced ? 0 : pointerSmoothRef.current.x;
       const py = prefersReduced ? 0 : pointerSmoothRef.current.y;
       const hover = hoverSmoothRef.current;
+
+      // Subtle wispy mouse-reactive motion + occasional atmospheric mist fade on the intro note
+      const noteEl = noteRef.current;
+      if (noteEl) {
+        const noteHoverTarget = noteHoveredRef.current ? 1 : 0;
+        noteHoverSmoothRef.current += (noteHoverTarget - noteHoverSmoothRef.current) * (1 - Math.exp(-dt * 9));
+        const nh = noteHoverSmoothRef.current;
+
+        if (prefersReduced) {
+          noteEl.style.transform = 'translate3d(0, 0, 0)';
+          noteEl.style.opacity = '0.88';
+          noteEl.style.filter = 'none';
+        } else {
+          // Gentle pointer breeze + slow organic drift; stabilizes cleanly when hovered to read/click links
+          const breezeX = -px * 11 * (1 - nh * 0.65) + Math.sin(t * 0.38) * 3.2 * (1 - nh);
+          const breezeY = -py * 6.5 * (1 - nh * 0.65) + Math.cos(t * 0.31) * 2.0 * (1 - nh);
+          // Occasional slow mist exhale (mostly luminous ~0.92, gently dipping to ~0.64 every ~11s)
+          const mistWave = 0.5 + 0.5 * Math.sin(t * 0.54 + Math.sin(t * 0.19) * 1.4);
+          const occasionalFade = Math.pow(mistWave, 2.2);
+          const pointerWake = Math.min(1, Math.hypot(px, py) * 0.45);
+          const baseOpacity = 0.64 + occasionalFade * 0.26 + pointerWake * 0.08;
+          const finalOpacity = baseOpacity + (1 - baseOpacity) * nh;
+          const wispBlur = Math.max(0, (1 - occasionalFade) * 0.42 * (1 - nh));
+
+          noteEl.style.transform = `translate3d(${breezeX.toFixed(2)}px, ${breezeY.toFixed(2)}px, 0)`;
+          noteEl.style.opacity = Math.min(1, finalOpacity).toFixed(4);
+          noteEl.style.filter = wispBlur > 0.08 ? `blur(${wispBlur.toFixed(2)}px)` : 'none';
+        }
+      }
 
       // 3. Report focused scene index changes cleanly (only when snapped nearest changes)
       const nearestIdx = mod(Math.round(posRef.current), TOTAL);
@@ -394,7 +426,7 @@ export function SceneGallery({ initialSceneId = 'moss', onEnterScene }: SceneGal
       </div>
 
       {/* Minimal unboxed top bar: CORTISOL brand mark + live index */}
-      <header className="fixed top-0 left-0 right-0 z-40 flex items-center justify-between px-6 sm:px-10 pt-6 sm:pt-8 pointer-events-none">
+      <header className="fixed top-0 left-0 right-0 z-40 flex items-center justify-between px-6 sm:px-10 pt-5 sm:pt-7 pointer-events-none">
         <div className="flex items-center gap-3">
           <span
             className="w-2 h-2 rounded-full transition-colors duration-700"
@@ -415,6 +447,51 @@ export function SceneGallery({ initialSceneId = 'moss', onEnterScene }: SceneGal
           <span>{formattedTotal}</span>
         </div>
       </header>
+
+      {/* Wispy atmospheric intro note — floats subtly below title, reacts to pointer & scene palette */}
+      <div className="fixed top-[56px] sm:top-[64px] left-0 right-0 z-30 flex justify-center px-6 sm:px-10 pointer-events-none">
+        <p
+          ref={noteRef}
+          data-gallery-nav="true"
+          onMouseEnter={() => {
+            noteHoveredRef.current = true;
+          }}
+          onMouseLeave={() => {
+            noteHoveredRef.current = false;
+          }}
+          className="lc-gallery-wisp-note pointer-events-auto"
+        >
+          <span className="lc-wisp-phrase lc-wisp-phrase-1">
+            An experimental playground for multi-modal input with WebGPU, Three.js and TSL.{' '}
+          </span>
+          <span className="lc-wisp-phrase lc-wisp-phrase-2">
+            Now with{' '}
+            <a
+              data-gallery-nav="true"
+              href="https://databot.us.com"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="lc-gallery-wisp-link"
+            >
+              DATABOT
+            </a>{' '}
+            integration, along with webcam, audio, and touch controls.{' '}
+          </span>
+          <span className="lc-wisp-phrase lc-wisp-phrase-3">
+            Select a scene and start experimenting. Make your own with the open source repo on{' '}
+            <a
+              data-gallery-nav="true"
+              href="https://github.com/jamesrice/low-cortisol"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="lc-gallery-wisp-link"
+            >
+              GitHub
+            </a>
+            .
+          </span>
+        </p>
+      </div>
 
       {/* Open 3D Perspective Focus Stage — zero card outlines, zero frames, pure floating 3-layer sculptures */}
       <div className="lc-gallery-stage" role="region" aria-roledescription="interactive scene gallery">
