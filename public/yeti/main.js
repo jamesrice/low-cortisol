@@ -450,7 +450,9 @@ window.addEventListener('message', (ev) => {
       databotMod = ev.data.values && typeof ev.data.values === 'object' ? ev.data.values : {};
       if (Array.isArray(ev.data.triggers) && ev.data.triggers.includes('boop')) {
         mood.triggerNoseBoop();
-        showPhrase('Playful boop · Databot', 2.2);
+        audio.playNoseBoopHuff();
+        burstSnowMotes(new THREE.Vector3(0, 0.12, 0.92), 1.35);
+        showPhrase('*Huff!* Playful boop · Databot', 2.4);
       }
     }
   }
@@ -616,18 +618,25 @@ function animate(now) {
   const expr = mood.getExpressionTargets();
   const saccadeX = Math.sin(clockTime * 0.7) * 0.03 + Math.sin(clockTime * 3.1) * 0.015;
   const saccadeY = Math.cos(clockTime * 0.55) * 0.025;
-  const targetLookX = expr.stareAtUser ? 0 : gazeTarget.x;
-  const targetLookY = expr.stareAtUser ? 0.04 : gazeTarget.y;
+  const databotSteeringGaze =
+    databotMod &&
+    (typeof databotMod.gazeX === 'number' || typeof databotMod.gazeY === 'number') &&
+    Math.hypot(databotMod.gazeX || 0, databotMod.gazeY || 0) > 0.12;
+  const targetLookX = expr.stareAtUser && !databotSteeringGaze ? 0 : gazeTarget.x;
+  const targetLookY = expr.stareAtUser && !databotSteeringGaze ? 0.04 : gazeTarget.y;
   currentGaze.x += (targetLookX + saccadeX - currentGaze.x) * Math.min(1, dt * 6.5);
   currentGaze.y += (targetLookY + saccadeY - currentGaze.y) * Math.min(1, dt * 6.5);
 
-  const desiredYaw = currentGaze.x * 0.22;
+  const desiredYaw = currentGaze.x * 0.24;
   const desiredPitch =
-    -currentGaze.y * 0.14 -
+    -currentGaze.y * 0.16 -
     expr.boopFactor * 0.12 +
     mood.state.scritchBliss * 0.14 -
     expr.howlFactor * 0.36; // throws head back to howl!
-  const desiredTilt = expr.headTiltTarget + Math.sin(clockTime * 0.65) * 0.025;
+  // Sympathetic curious head tilt follows Databot roll (-Z tilts head clockwise to the right)
+  const databotRollTilt =
+    databotMod && typeof databotMod.gazeX === 'number' ? -databotMod.gazeX * 0.15 : 0;
+  const desiredTilt = expr.headTiltTarget + databotRollTilt + Math.sin(clockTime * 0.65) * 0.025;
 
   smoothHeadYaw += (desiredYaw - smoothHeadYaw) * Math.min(1, dt * 3.5);
   smoothHeadPitch += (desiredPitch - smoothHeadPitch) * Math.min(1, dt * 3.8);

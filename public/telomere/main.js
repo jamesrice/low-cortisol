@@ -617,6 +617,7 @@ function processWebcamHands(trackedHands) {
 
 // --- Parent App postMessage Bridge & Sensor Hygiene ---
 let databotMod = null;
+let databotStretchActive = false;
 let voiceFrame = null;
 
 window.addEventListener('message', (ev) => {
@@ -647,6 +648,10 @@ window.addEventListener('message', (ev) => {
     } else if (ev.data.type === 'lc:databot-mod') {
       if (!ev.data.active) {
         databotMod = null;
+        if (databotStretchActive) {
+          databotStretchActive = false;
+          sim.endStretch();
+        }
         return;
       }
       databotMod = ev.data.values && typeof ev.data.values === 'object' ? ev.data.values : {};
@@ -702,11 +707,29 @@ function animate(now) {
     if (typeof databotMod.orbit === 'number') {
       targetAzimuth += (databotMod.orbit * 1.15 - targetAzimuth) * Math.min(1, dt * 3.0);
     }
-    if (typeof databotMod.strain === 'number') {
-      sim.state.stretchStrain += (databotMod.strain - sim.state.stretchStrain) * Math.min(1, dt * 4.5);
+    if (typeof databotMod.strain === 'number' && pointerMode !== 'stretch-dna' && handMode !== 'stretch-dna') {
+      const s = Math.max(0, Math.min(1, databotMod.strain));
+      if (s > 0.08) {
+        if (!databotStretchActive) {
+          databotStretchActive = true;
+          sim.beginStretch(0.68);
+        }
+        sim.updateStretch([s * 0.44, s * 0.68, s * 0.48]);
+      } else if (databotStretchActive) {
+        databotStretchActive = false;
+        sim.endStretch();
+      }
     }
-  } else if (voiceFrame && voiceFrame.active && voiceFrame.breath > 0.14) {
-    sim.state.stretchStrain += (voiceFrame.breath * 0.65 - sim.state.stretchStrain) * Math.min(1, dt * 3.5);
+  } else if (voiceFrame && voiceFrame.active && voiceFrame.breath > 0.14 && pointerMode !== 'stretch-dna' && handMode !== 'stretch-dna') {
+    const vb = Math.min(0.85, voiceFrame.breath);
+    if (!databotStretchActive) {
+      databotStretchActive = true;
+      sim.beginStretch(0.68);
+    }
+    sim.updateStretch([vb * 0.36, vb * 0.54, vb * 0.38]);
+  } else if (databotStretchActive && pointerMode !== 'stretch-dna' && handMode !== 'stretch-dna') {
+    databotStretchActive = false;
+    sim.endStretch();
   }
   causticLight.intensity = (1.95 + Math.sin(elapsed * 0.5) * 0.35 + sim.state.stretchStrain * 0.9) * dbGlow * voiceGlow;
   catalyticLight.intensity = 0.45 + sim.state.catalyticWave * 2.8;

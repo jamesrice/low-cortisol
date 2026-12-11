@@ -108,23 +108,23 @@ export const DATABOT_CHANNELS: ReadonlyArray<DatabotChannelSpec> = [
     hardwareKey: 'accl',
     unit: '°',
     decimals: 0,
-    defaultRange: [-60, 60],
-    roomZeroSpan: 45,
+    defaultRange: [-45, 45],
+    roomZeroSpan: 40,
     bipolar: true,
-    hint: 'Bank left or right like holding a steering wheel',
+    hint: 'Hold flat with Databot logo near wrist; bank left or right',
   },
   {
     id: 'pitch',
-    label: 'Pitch (Fwd ↔ Back)',
+    label: 'Pitch (Up ↔ Down)',
     shortLabel: 'Pitch',
     family: 'motion',
     hardwareKey: 'accl',
     unit: '°',
     decimals: 0,
-    defaultRange: [-60, 60],
-    roomZeroSpan: 45,
+    defaultRange: [-45, 45],
+    roomZeroSpan: 40,
     bipolar: true,
-    hint: 'Tip forward or backward gently',
+    hint: 'Hold flat with Databot logo near wrist; tip nose up or down',
   },
   {
     id: 'shake',
@@ -461,11 +461,17 @@ export class DatabotSampleNormalizer {
       const az = f.f * scaleG;
       const magG = Math.hypot(ax, ay, az);
       const tiltDeg = Math.atan2(Math.hypot(ax, ay), az) * RAD_TO_DEG;
-      const rollDeg = Math.atan2(ax, Math.hypot(ay, az)) * RAD_TO_DEG;
-      const pitchDeg = Math.atan2(ay, Math.hypot(ax, az)) * RAD_TO_DEG;
+      // Databot Home Position (logo near wrist, face up): +X = forward, +Y = right, +Z = up.
+      // Because MEMS accelerometers measure proper acceleration (+1g along the upward vector):
+      // - Banking right dips +Y downward (ay < 0), so roll uses -ay (+ = right, - = left).
+      // - Tipping nose up raises +X upward (ax > 0), so pitch uses +ax (+ = up, - = down).
+      const rawRollDeg = Math.atan2(-ay, Math.hypot(ax, az)) * RAD_TO_DEG;
+      const rawPitchDeg = Math.atan2(ax, Math.hypot(ay, az)) * RAD_TO_DEG;
+      const applyDeadband = (deg: number, band = 2.5) =>
+        Math.abs(deg) <= band ? 0 : Math.sign(deg) * (Math.abs(deg) - band);
       channels.tilt = Math.max(0, Math.min(180, tiltDeg));
-      channels.roll = Math.max(-90, Math.min(90, rollDeg));
-      channels.pitch = Math.max(-90, Math.min(90, pitchDeg));
+      channels.roll = Math.max(-90, Math.min(90, applyDeadband(rawRollDeg)));
+      channels.pitch = Math.max(-90, Math.min(90, applyDeadband(rawPitchDeg)));
       channels.shake = Math.abs(magG - 1);
     } else if (typeof f.A === 'number') {
       channels.shake = Math.abs(f.A * scaleG - 1);
@@ -493,11 +499,11 @@ export class DatabotSampleNormalizer {
       channels.heading = ((f.H % 360) + 360) % 360;
     }
 
-    // 4. ToF Distance (sent in mm -> converted to cm; clamp noisy >400cm spikes)
-    if (typeof f.d === 'number' && f.d >= 0 && f.d <= 4500) {
-      channels.distance = f.d / 10;
-    } else if (typeof f.dd === 'number' && f.dd >= 0 && f.dd <= 4500) {
-      channels.distance = f.dd / 10;
+    // 4. ToF Distance (sent in mm -> converted to cm; VL53L1X >4000mm / 8190 means open air -> release cleanly to 400cm)
+    if (typeof f.d === 'number' && f.d >= 0) {
+      channels.distance = f.d > 4000 ? 400 : f.d / 10;
+    } else if (typeof f.dd === 'number' && f.dd >= 0) {
+      channels.distance = f.dd > 4000 ? 400 : f.dd / 10;
     }
 
     // 5. Sound Level

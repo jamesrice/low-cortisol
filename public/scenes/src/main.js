@@ -885,7 +885,17 @@ function applyDatabotModulation( payload ) {
 
 		if ( currentName === 'moss' ) {
 
-			if ( typeof values.wind === 'number' ) currentDemo.setWindScale?.( values.wind );
+			if ( typeof values.wind === 'number' ) {
+
+				currentDemo.setWindScale?.( values.wind );
+				if ( ! breathInput.active && ! externalVoiceFrame && values.wind > 1.15 ) {
+
+					const energy = Math.min( 0.85, ( values.wind - 1.0 ) / 2.0 );
+					currentDemo.applyBreath?.( { active: true, mode: 'breeze', energy, puff: 0, centroid: 0.5, steerX: 0, steerY: 0 } );
+
+				}
+
+			}
 			if ( typeof values.glow === 'number' ) currentDemo.setActivationPersistence?.( values.glow );
 			if ( typeof values.focus === 'number' ) currentDemo.setFocusOffset?.( values.focus );
 			if ( triggers.includes( 'pulse' ) ) currentDemo.triggerPulse?.();
@@ -900,7 +910,17 @@ function applyDatabotModulation( payload ) {
 		} else if ( currentName === 'dog' ) {
 
 			if ( typeof values.pressure === 'number' ) currentDemo.setTouchPressure?.( values.pressure );
-			if ( typeof values.softness === 'number' ) currentDemo.setCoatSoftness?.( values.softness );
+			if ( typeof values.softness === 'number' ) {
+
+				currentDemo.setCoatSoftness?.( values.softness );
+				if ( ! breathInput.active && ! externalVoiceFrame && Math.abs( values.softness - 1.0 ) > 0.12 ) {
+
+					const energy = Math.min( 0.75, Math.abs( values.softness - 1.0 ) * 0.9 );
+					currentDemo.applyBreath?.( { active: true, mode: 'breeze', energy, puff: 0, centroid: 0.5, steerX: ( values.softness - 1.0 ) * 0.9, steerY: 0 } );
+
+				}
+
+			}
 			if ( typeof values.warmth === 'number' ) currentDemo.setSunbeamWarmth?.( values.warmth );
 			if ( triggers.includes( 'shake' ) ) currentDemo.triggerShakeOff?.();
 

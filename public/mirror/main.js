@@ -770,7 +770,7 @@ function tick(nowMs) {
   if (databotMod && typeof databotMod.wipeX === 'number') {
     const wx = Math.max(0.08, Math.min(0.92, databotMod.wipeX));
     const wy = 0.5 + Math.sin(timeSec * 0.9) * 0.14;
-    if (lastDatabotWipeX !== null && Math.abs(wx - lastDatabotWipeX) > 0.004) {
+    if (lastDatabotWipeX !== null && Math.abs(wx - lastDatabotWipeX) > 0.009) {
       const speed = Math.abs(wx - lastDatabotWipeX) / dt;
       maxWipeSpeed = Math.max(maxWipeSpeed, speed);
       brushes.push({

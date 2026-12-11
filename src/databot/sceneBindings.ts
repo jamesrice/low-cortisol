@@ -111,9 +111,9 @@ export const SCENE_DATABOT_PROFILES: Record<LowCortisolSceneId, SceneDatabotProf
     presetName: 'Iridescent Pool',
     presetSummary: 'Light shifts thin-film spectrum, tilt alters viscosity, sound adds water beads, shake drops a bead',
     targets: [
-      { id: 'thickness', label: 'Film Iridescence', description: 'Thin-film optical interference shift', kind: 'continuous', min: 0.3, max: 2.5, neutral: 1.0, unit: 'x' },
+      { id: 'thickness', label: 'Film Iridescence', description: 'Thin-film optical interference shift', kind: 'continuous', min: 0.45, max: 1.9, neutral: 1.0, unit: 'x' },
       { id: 'viscosity', label: 'Liquid Viscosity', description: 'Silkiness vs fluid swirl speed', kind: 'continuous', min: 0.3, max: 2.2, neutral: 1.0, unit: 'x' },
-      { id: 'rain', label: 'Bead Rain', description: 'Rate of incoming water droplets', kind: 'continuous', min: 0.0, max: 2.5, neutral: 1.0, unit: 'x' },
+      { id: 'rain', label: 'Bead Rain', description: 'Rate of incoming water droplets', kind: 'continuous', min: 0.3, max: 2.5, neutral: 1.0, unit: 'x' },
       { id: 'drop', label: 'Drop Water Bead', description: 'Launch a fresh iridescent ripple', kind: 'trigger', min: 0, max: 1, neutral: 0 },
     ],
     defaultBindings: [
@@ -146,7 +146,7 @@ export const SCENE_DATABOT_PROFILES: Record<LowCortisolSceneId, SceneDatabotProf
   bonfire: {
     sceneId: 'bonfire',
     presetName: 'Breath & Hearth',
-    presetSummary: 'Exhaled CO₂ stokes the coals, sound dances flame height, tilt bends ember drift, shake settles logs',
+    presetSummary: 'Warm breath humidity stokes coals immediately, sound lifts flames, tilt bends ember drift, shake settles logs',
     targets: [
       { id: 'stoke', label: 'Breath Stoke', description: 'Oxygen surge into glowing coals', kind: 'continuous', min: 0.0, max: 1.0, neutral: 0.0 },
       { id: 'intensity', label: 'Flame Height', description: 'Overall hearth warmth & vigor', kind: 'continuous', min: 0.28, max: 1.0, neutral: 0.68 },
@@ -154,8 +154,8 @@ export const SCENE_DATABOT_PROFILES: Record<LowCortisolSceneId, SceneDatabotProf
       { id: 'settle', label: 'Settle Log', description: 'Shift burning logs & shower sparks', kind: 'trigger', min: 0, max: 1, neutral: 0 },
     ],
     defaultBindings: [
-      { targetId: 'stoke', sensorId: 'co2', enabled: true, influence: 0.9, smoothing: 0.6, invert: false, useRoomZero: true },
-      { targetId: 'intensity', sensorId: 'sound', enabled: true, influence: 0.8, smoothing: 0.62, invert: false, useRoomZero: false },
+      { targetId: 'stoke', sensorId: 'humidity', enabled: true, influence: 0.9, smoothing: 0.55, invert: false, useRoomZero: true },
+      { targetId: 'intensity', sensorId: 'sound', enabled: true, influence: 0.85, smoothing: 0.58, invert: false, useRoomZero: false },
       { targetId: 'drift', sensorId: 'tilt', enabled: true, influence: 0.8, smoothing: 0.72, invert: false, useRoomZero: false },
       { targetId: 'settle', sensorId: 'shake', enabled: true, influence: 0.8, smoothing: 0.25, invert: false, useRoomZero: false },
     ],
@@ -189,8 +189,8 @@ export const SCENE_DATABOT_PROFILES: Record<LowCortisolSceneId, SceneDatabotProf
       { id: 'thermal', label: 'Thermal Lift', description: 'Catch a rising updraft & wingbeat', kind: 'trigger', min: 0, max: 1, neutral: 0 },
     ],
     defaultBindings: [
-      { targetId: 'bank', sensorId: 'roll', enabled: true, influence: 0.85, smoothing: 0.72, invert: false, useRoomZero: true },
-      { targetId: 'climb', sensorId: 'pitch', enabled: true, influence: 0.8, smoothing: 0.74, invert: false, useRoomZero: true },
+      { targetId: 'bank', sensorId: 'roll', enabled: true, influence: 0.85, smoothing: 0.7, invert: false, useRoomZero: false },
+      { targetId: 'climb', sensorId: 'pitch', enabled: true, influence: 0.8, smoothing: 0.72, invert: false, useRoomZero: false },
       { targetId: 'thermal', sensorId: 'shake', enabled: true, influence: 0.8, smoothing: 0.25, invert: false, useRoomZero: false },
     ],
   },
@@ -198,17 +198,17 @@ export const SCENE_DATABOT_PROFILES: Record<LowCortisolSceneId, SceneDatabotProf
   yeti: {
     sceneId: 'yeti',
     presetName: 'Gentle Presence',
-    presetSummary: 'Bringing your hand close nurtures & calms the giant, tilt guides gaze, shake gives a playful boop',
+    presetSummary: 'Bringing your hand close nurtures & calms the Cryptid, tilt guides gaze, shake gives a playful boop',
     targets: [
       { id: 'calm', label: 'Nurture Calm', description: 'Gentle proximity warms & soothes mood', kind: 'continuous', min: 0.0, max: 1.0, neutral: 0.0 },
       { id: 'gazeX', label: 'Gaze Left ↔ Right', description: 'Follows your motion with curiosity', kind: 'bipolar', min: -1.0, max: 1.0, neutral: 0.0 },
       { id: 'gazeY', label: 'Gaze Up ↔ Down', description: 'Vertical eye & head tracking', kind: 'bipolar', min: -1.0, max: 1.0, neutral: 0.0 },
-      { id: 'boop', label: 'Playful Boop', description: 'Trigger a joyful nose boop or scritch', kind: 'trigger', min: 0, max: 1, neutral: 0 },
+      { id: 'boop', label: 'Playful Boop', description: 'Trigger a joyful nose boop & fur shake', kind: 'trigger', min: 0, max: 1, neutral: 0 },
     ],
     defaultBindings: [
       { targetId: 'calm', sensorId: 'distance', enabled: true, influence: 0.85, smoothing: 0.78, invert: true, useRoomZero: false },
-      { targetId: 'gazeX', sensorId: 'roll', enabled: true, influence: 0.75, smoothing: 0.75, invert: false, useRoomZero: true },
-      { targetId: 'gazeY', sensorId: 'pitch', enabled: true, influence: 0.7, smoothing: 0.75, invert: false, useRoomZero: true },
+      { targetId: 'gazeX', sensorId: 'roll', enabled: true, influence: 0.85, smoothing: 0.7, invert: false, useRoomZero: false },
+      { targetId: 'gazeY', sensorId: 'pitch', enabled: true, influence: 0.8, smoothing: 0.7, invert: false, useRoomZero: false },
       { targetId: 'boop', sensorId: 'shake', enabled: true, influence: 0.8, smoothing: 0.25, invert: false, useRoomZero: false },
     ],
   },
@@ -224,8 +224,8 @@ export const SCENE_DATABOT_PROFILES: Record<LowCortisolSceneId, SceneDatabotProf
       { id: 'gesture', label: 'Wave / Celebrate', description: 'Trigger an excited Eridian gesture', kind: 'trigger', min: 0, max: 1, neutral: 0 },
     ],
     defaultBindings: [
-      { targetId: 'pointX', sensorId: 'roll', enabled: true, influence: 0.8, smoothing: 0.72, invert: false, useRoomZero: true },
-      { targetId: 'pointY', sensorId: 'pitch', enabled: true, influence: 0.8, smoothing: 0.72, invert: false, useRoomZero: true },
+      { targetId: 'pointX', sensorId: 'roll', enabled: true, influence: 0.85, smoothing: 0.7, invert: false, useRoomZero: false },
+      { targetId: 'pointY', sensorId: 'pitch', enabled: true, influence: 0.85, smoothing: 0.7, invert: false, useRoomZero: false },
       { targetId: 'zoom', sensorId: 'distance', enabled: true, influence: 0.7, smoothing: 0.78, invert: false, useRoomZero: false },
       { targetId: 'gesture', sensorId: 'shake', enabled: true, influence: 0.8, smoothing: 0.25, invert: false, useRoomZero: false },
     ],
@@ -243,7 +243,7 @@ export const SCENE_DATABOT_PROFILES: Record<LowCortisolSceneId, SceneDatabotProf
     ],
     defaultBindings: [
       { targetId: 'scrub', sensorId: 'spin', enabled: true, influence: 0.9, smoothing: 0.58, invert: false, useRoomZero: false },
-      { targetId: 'orbit', sensorId: 'roll', enabled: true, influence: 0.75, smoothing: 0.76, invert: false, useRoomZero: true },
+      { targetId: 'orbit', sensorId: 'roll', enabled: true, influence: 0.8, smoothing: 0.74, invert: false, useRoomZero: false },
       { targetId: 'zoom', sensorId: 'distance', enabled: true, influence: 0.7, smoothing: 0.78, invert: false, useRoomZero: false },
       { targetId: 'breakthrough', sensorId: 'shake', enabled: true, influence: 0.8, smoothing: 0.25, invert: false, useRoomZero: false },
     ],
@@ -260,9 +260,9 @@ export const SCENE_DATABOT_PROFILES: Record<LowCortisolSceneId, SceneDatabotProf
       { id: 'synthesize', label: 'Extend TTAGGG', description: 'Catalyze a telomerase elongation pulse', kind: 'trigger', min: 0, max: 1, neutral: 0 },
     ],
     defaultBindings: [
-      { targetId: 'strain', sensorId: 'distance', enabled: true, influence: 0.8, smoothing: 0.72, invert: true, useRoomZero: false },
+      { targetId: 'strain', sensorId: 'distance', enabled: true, influence: 0.85, smoothing: 0.7, invert: true, useRoomZero: false },
       { targetId: 'glow', sensorId: 'light', enabled: true, influence: 0.85, smoothing: 0.75, invert: false, useRoomZero: false },
-      { targetId: 'orbit', sensorId: 'roll', enabled: true, influence: 0.75, smoothing: 0.78, invert: false, useRoomZero: true },
+      { targetId: 'orbit', sensorId: 'roll', enabled: true, influence: 0.8, smoothing: 0.75, invert: false, useRoomZero: false },
       { targetId: 'synthesize', sensorId: 'shake', enabled: true, influence: 0.8, smoothing: 0.25, invert: false, useRoomZero: false },
     ],
   },

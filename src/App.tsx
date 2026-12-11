@@ -458,6 +458,17 @@ export default function App() {
 
         if (sceneId === 'arc') {
           arcDatabotModRef.current = result.packet.values;
+          const v = result.packet.values.voltage;
+          if (typeof v === 'number' && v > 1.28) {
+            const sim = simRef.current;
+            const w = window.innerWidth;
+            const gentleVel = (v - 1.2) * 210;
+            for (const s of sim.strings) {
+              if (s.energy < 0.35) {
+                exciteString(sim, s, 0.5, (Math.random() < 0.5 ? 1 : -1) * gentleVel, 0.35, configRef.current, w);
+              }
+            }
+          }
           if (result.packet.triggers.includes('strum')) {
             const sim = simRef.current;
             const w = window.innerWidth;

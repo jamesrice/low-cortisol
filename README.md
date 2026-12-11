@@ -1,33 +1,63 @@
-# Low Cortisol — Interactive Sensory & WebGPU Collision Playground
+# Low Cortisol — Multi-Modal Interactive Sensory & WebGPU Playground
 
-**Author:** James Rice
+**Author:** James Rice  
+**Live:** [cortisol.backlands.com](https://cortisol.backlands.com/)
 
-A unified, self-contained sensory playground combining a **React 19 + TypeScript + Canvas2D + Web Audio** electric plasma string synthesizer (**Arc String**) with a general-purpose **WebGPU + Three.js r187 + TSL** interactive collision and GPU-simulation engine powering four tactile scenes—all switchable from a single glass **Scene Picker**.
+An experimental playground for multi-modal input combining **WebGPU**, **Three.js**, **TSL (Three Shading Language)**, **Canvas2D**, and **procedural Web Audio** across **12 interactive scenes**—launched from a floating 3-layer parallax **Scene Gallery** and controlled seamlessly with **[DATABOT](https://databot.us.com)** physical sensors (BLE), **Webcam** hand tracking, **Voice & Breath** microphone DSP, and **Touch / Mouse**.
 
 ---
 
-## Interactive Scenes
+## Interactive Scenes (12)
 
-1. **Moss & Pappus** *(default, `?demo=moss`)* — A macro-focused gnarled forest tree covered in 32k–145k GPU-simulated moss cushion fronds, swaying sporophytes, rising optical-bokeh spores, and sculpted 3D dandelion pappus parachutes floating in woodland sunbeams, with dipole air wakes and serene `Drift Blooms`.
+1. **Moss & Pappus** *(default, `?demo=moss`)* — Macro-focused gnarled forest tree covered in 32k–145k GPU-simulated moss cushion fronds, swaying sporophytes, rising optical-bokeh spores, and sculpted 3D dandelion pappus parachutes floating in woodland sunbeams, with dipole air wakes and serene `Drift Blooms`.
 
-2. **Snow & Light** (`?demo=snow`) — Tens of thousands of procedural 3D dendritic ice crystals and optical-bokeh frost dust swirling before shimmering frozen glass and deep blue rays, with live Field Mode (`Repel Shield` / `Crystal Vortex`), `Blizzard Drift`, `Frozen Rays`, `Field Radius`, `Frost Gust`, and `Starlight Drift`.
+2. **Snow & Light** (`?demo=snow`) — Tens of thousands of procedural 3D dendritic ice crystals and optical-bokeh frost dust swirling before shimmering frozen glass and deep blue volumetric rays, with `Repel Shield` / `Crystal Vortex` field modes, `Blizzard Drift`, `Frozen Rays`, `Field Radius`, `Frost Gust`, and `Starlight Drift`.
 
-3. **Petting Fur** (`?demo=dog`, optional `&breed=labrador|husky|bernese`) — A touch-first macro view of petting a dog's living double-coat fur (38k–136k GPU-simulated anisotropic strands + sunlit coat motes). Supports multi-touch petting (up to 5 independent fingers or webcam digits), breath wind ripples, and live GPU morphing between **Black Labrador**, **Husky**, and **Bernese Mountain Dog**.
+3. **Petting Fur** (`?demo=dog`, optional `&breed=labrador|husky|bernese`) — A touch-first macro view of petting a dog's living double-coat fur (38k–136k GPU-simulated anisotropic strands + sunlit coat motes). Supports multi-touch petting (up to 5 fingers or webcam digits), breath wind ripples, and live GPU morphing between **Black Labrador**, **Husky**, and **Bernese Mountain Dog**.
 
-4. **Film Bloom** (`?demo=film`, optional `&surface=lake|veined|fracture`) — Physically modeled 9-band CIE two-beam thin-film interference over a coupled 2D capillary-ripple and Marangoni nanometer-thickness fluid simulation on a nocturnal still lake, featuring 3D falling liquid beads, live-morphing surface presets (`Still Lake`, `Micro-Veined`, `Fracture Lines`), GPU meniscus mist motes, and Minnaert water-drop bubble synthesis.
+4. **Film Bloom** (`?demo=film`, optional `&surface=lake|veined|fracture`) — Physically modeled 9-band CIE two-beam thin-film interference over a coupled 2D capillary-ripple and Marangoni nanometer-thickness fluid simulation on a nocturnal still lake, with 3D falling liquid beads, live-morphing surface presets (`Still Lake`, `Micro-Veined`, `Fracture Lines`), GPU meniscus mist motes, and Minnaert water-drop bubble synthesis.
 
-5. **Arc String** (`?demo=arc`) — Interactive 2D coupled spring-mass electric plasma lines (`src/physics/electricString.ts`, `src/renderer/canvasRenderer.ts`, `src/audio/electricAudio.ts`).
-   - **Physics**: Up to 16 pinned 36-node chains simulated with Hooke's law structural springs, second-neighbor bending springs, equilibrium restoring forces, and viscous/relative damping at 20 Symplectic Euler sub-steps per frame.
-   - **Touch, Mouse & Bowstring Pull**: Press and drag gently to bow a line until release or snap (`68px`); fast swipes, hovers, and multi-touch crossings impart 2D velocity impulses, live corona tether arcs, and radial sparks.
-   - **Proximity Resonance & Shimmer**: Vibrating strings within `290px` couple sympathetically, display translucent interior resonance bridges scaled by hum intensity, and ignite constructive-interference flashes and chromatic color-shimmering at high proximity.
-   - **Procedural Electric Harp Audio**: Lydian-pentatonic synthesis (`C3–G5`, shorter strings = higher pitch) with stereo panning, feedback echo reverb, band-passed spark crackle bursts, a subtle `C2 + G2` ambient drone, and a faint minor-second/tritone dissonant proximity hum.
-   - **Webcam Hand Tracking (`@mediapipe/tasks-vision`)**: Two-hand pinch & stretch draws a dashed charging line and anchors it on release; single-hand pinch grabs and tilts an existing endpoint; extended fingertips pluck strings. Toggle **Tracker Rig** vs. **Gossamer** overlays and 3-state **Camera View** (**Full View**, **50%**, or **Off**).
-   - **Controls & Shortcuts**: `Strum` / `Draw` modes (or `Shift` + drag), 5 palettes (`Lime`, `Violet`, `Cyan`, `Amber`, `Mix`), 4 layout presets (`Single`, `Duo`, `Harp`, `Prism`), sliders for `String Tension`, `Reverb Sustain`, `Spark Shower`, and `Arc Voltage`, plus keyboard shortcuts: `D` (toggle Draw/Strum), `Space` (pulse all strings), `C` (clear stage).
+5. **Arc String** (`?demo=arc`) — Interactive 2D coupled spring-mass electric plasma lines (`src/physics/electricString.ts`, `src/renderer/canvasRenderer.ts`, `src/audio/electricAudio.ts`) featuring bowstring pull-and-snap grabs, sympathetic proximity resonance & chromatic interference shimmer, procedural Lydian-pentatonic electric harp synthesis, 5 palettes (`Lime`, `Violet`, `Cyan`, `Amber`, `Mix`), 4 layout presets (`Single`, `Duo`, `Harp`, `Prism`), and two-hand webcam pinch-to-draw.
 
-### Multi-Sensory Controls (Top-Right Dock)
-- **Procedural Audio**: Web Audio electric harp synthesis in **Arc String**, and 48 kHz `AudioWorklet` physical-modeling & ASMR synthesis (modal resonators, Minnaert bubble plinks, dual-SVF airflow/velvet fur whisper, refracted frost micro-grains, Hadamard FDN stereo reverb) across the four WebGPU scenes.
-- **3-Phase Breath Input (`AudioWorklet` Mic DSP on WebGPU scenes)**: Cycles **Off → Breeze → Steer**; gentle exhales create wind across moss, snow, fur, or water, puffs trigger scene bursts, and Steer guides motion via breath brightness.
-- **Webcam Hand Tracking (`@mediapipe/tasks-vision`)**: Lazy-loaded on demand across all five scenes with zero network cost until toggled on.
+6. **Rocky** (`?demo=rocky`) — A 5-digit Eridian companion inspired by *Project Hail Mary*, featuring 2-bone inverse kinematics, 3D limb-to-limb and carapace collision avoidance, a 2-leg grounded stability controller, musical chordal Eridian speech synthesis, and 3D pointing/waving gestures.
+
+7. **Cryptid** (`?demo=cryptid`, aliases `yeti`, `bigfoot`) — Expressive tactile fur creature with live morphing between **Yeti** and **Bigfoot**, emotional mood state machine (*wary → curious → seeking → nurturing*), persistent fur combing memory, chin scritches, playful nose boops, frost shake-offs, and sympathetic head/eye tracking.
+
+8. **Stephenson Bot** (`?demo=stephenson`) — An Artificial General Engineer rapid discovery engine compressing millennia of science across four epochs (`Calculus`, `Cipher`, `Diamond`, `Orbital`) with deterministic 3D lattice geometry, chest orrery tempo control, visor epigrams, and interactive breakthrough collapse.
+
+9. **Telomere** (`?demo=telomere`) — Cryo-EM 3D human telomere T-loop lariat (`5′-TTAGGG-3′`) with elastic chromatin stretching, D-loop aperture opening, draggable Shelterin protein complex docking (`TRF2`, `POT1–TPP1`, `Telomerase`), catalytic repeat synthesis, and shifting microscopy lighting (`Drift`, `Cryo`, `Halo`, `ATP`).
+
+10. **Winter Eagle** (`?demo=eagle`) — Upward cathedral canopy glide through an endless winter birch forest with aerodynamic directional-intent flight, autonomous tree avoidance, thermal updrafts, bokeh snowfall, and two-hand webcam wingspan banking.
+
+11. **Fogged Mirror** (`?demo=mirror`, optional `?vcam=1`) — Optical WebGL2 steam condensation shader with real breath fogging, gravity water droplets leaving clear trails, palm wiping, index-finger doodling, OBS Virtual Camera clean broadcast mode (`Shift+V`), and optional **Gemini Neon Glass** doodle enhancement.
+
+12. **Bonfire** (`?demo=bonfire`) — Volumetric 3D living hearth across four nocturnal settings (`Pine Forest`, `Moonlit Beach`, `Alpine Ridge`, `Rain Shelter`) with breath-oxygenated coals, rising ember drift, tap-to-settle log spark showers, and procedural wood crackle audio.
+
+---
+
+## Universal Multi-Modal Controls & DATABOT Integration
+
+Low Cortisol uses a symmetric two-anchor glass HUD that keeps the center stage clear and **persists all active inputs and audio state seamlessly across scene switches**:
+
+- **Top-Left Bar (`Explore · Scene Picker · Options · Audio Output`)**: Return to the floating 3-layer gallery, jump between all 12 scenes, open scene-specific `Options`, or toggle **universal Audio Output** on/off (separate from microphone input).
+- **Top-Right Hub (`Controls → Databot | Webcam | Voice`)**: One persistent input drawer shared across all 12 scenes (staying open alongside `Options` on wide desktops, mutually exclusive on smaller screens, `Esc` to close).
+
+### [DATABOT](https://databot.us.com) V2 / V3 BLE Sensor Input
+Pair a physical **Databot 2.0 or V3** wirelessly over Web Bluetooth (`Chrome` / `Edge` on desktop or Android, GATT service `0000ffe0-...`)—or click **Simulate** in any browser to test live virtual signals without hardware:
+
+- **15 Expressive Sensor Channels** grouped across 4 families:
+  - *Motion & Orientation*: `Tilt Angle`, `Roll (Left ↔ Right)`, `Pitch (Up ↔ Down)`, `Motion / Shake`, `Spin Rate (Gyro)`, `Magnetic Field`, `Compass Heading`
+  - *Proximity & Sound*: `Hand Proximity (ToF Laser)`, `Sound Level`
+  - *Light & Optics*: `Ambient Light (logarithmic lux)`
+  - *Air, Breath & Warmth*: `Breath CO₂`, `Breath Humidity`, `Air VOC`, `Barometric Lift`, `External Temp Probe`
+- **Databot Home Position Polarity**: Hold flat, face-up with the Databot logo closest to your wrist—banking right (`+Roll`) steers/looks right, tipping nose up (`+Pitch`) looks up or climbs, and pulling your hand away from the ToF laser releases cleanly to open air.
+- **Curated Scene Presets & Live Patchbay**: Every one of the 12 scenes ships with a tailored default sensor preset (e.g., *Held Wings* on Winter Eagle, *Gentle Presence* on Cryptid, *Breath & Hearth* on Bonfire, *Living Condensation* on Fogged Mirror, *Cryo-EM Probe* on Telomere, *Electric Theremin* on Arc String), live readouts, **Zero to Room** baseline calibration, per-link `Influence` / `Calm Smoothing` / `Invert` tuning, and optional **Databot LED** scene-color sync.
+- **Dual Firmware Support**: Auto-detects Databot V3 (`g`, `BP` battery %, `\r\n` framing) and Databot 2.0 (`m/s²`, `B` battery %, `m<time>;` framing) seamlessly.
+
+### Universal Webcam & Voice / Breath Input
+- **Webcam (`@mediapipe/tasks-vision`)**: Lazy-loaded on demand and preserved across scene switches with context-aware gestures per scene (and Arc String’s `Camera Backdrop` and `Hand Overlay` modes centralized inside the `Webcam` tab).
+- **Voice & Breath (`src/audio/voiceInput.ts`)**: Persistent host-level microphone DSP sensing breath energy, voice loudness, spectral brightness, and soft puffs across all 12 scenes—stoking Bonfire coals, steaming Fogged Mirror, swirling Moss & Snow, strumming Arc String, soothing Cryptid, and riding Winter Eagle thermals.
+- **Touch & Mouse**: Always active with multi-touch drag, pinch-to-zoom, and keyboard shortcuts (`Arrow` keys in gallery, `Esc` to close drawers, `Shift+V` clean VCam mode).
 
 ---
 
@@ -44,11 +74,8 @@ npm run dev
 ```
 
 Open the local URL printed by Vite (default `http://localhost:5173/`):
-- **Moss & Pappus (default):** `/?demo=moss` (alias `moss-tree`)
-- **Snow & Light:** `/?demo=snow` (aliases `snow-and-light`, `light`)
-- **Petting Fur:** `/?demo=dog` (aliases `fur`, `dog-fur`, `petting`; optional `&breed=labrador|husky|bernese`)
-- **Film Bloom:** `/?demo=film` (aliases `film-bloom`, `bloom`, `lake`; optional `&surface=lake|veined|fracture`)
-- **Arc String:** `/?demo=arc` (aliases `arc-string`, `electric`, `shock`, `string`)
+- **Gallery (home):** `/`
+- **Direct scene URLs:** `/?demo=moss`, `snow`, `dog`, `film`, `arc`, `rocky`, `cryptid` (or `yeti`/`bigfoot`), `stephenson`, `telomere`, `eagle`, `mirror`, `bonfire`
 
 ### Supported WebGPU URL Flags
 Runtime flags on the top-level URL are forwarded automatically to the embedded WebGPU engine:
@@ -62,8 +89,8 @@ Runtime flags on the top-level URL are forwarded automatically to the embedded W
 
 | Command | Description |
 | --- | --- |
-| `npm run dev` | Start Vite dev server (serves React app + live unbundled `public/scenes/`) |
-| `npm test` | Run unit tests (`tsx --test`) across physics, catalog, renderer & scene build |
+| `npm run dev` | Start Vite dev server (serves React app + live unbundled `public/scenes/` & standalone 3D scenes) |
+| `npm test` | Run unit tests (`tsx --test`) across Databot protocol/mapper, physics, catalog, renderer & all scenes |
 | `npm run lint` | Run TypeScript type checking (`tsc --noEmit`) |
 | `npm run build` | Build React SPA into `dist/` and bundle WebGPU scenes into `dist/scenes/bundle.js` |
 | `npm run preview` | Preview the production `dist/` build locally |
@@ -80,61 +107,51 @@ Runtime flags on the top-level URL are forwarded automatically to the embedded W
 ├── vite.config.ts                           # Vite 8 + React 19 + Tailwind CSS v4 config
 ├── wrangler.jsonc                           # Cloudflare Workers Static Assets config (dist/)
 ├── ARCHITECTURE.md                          # WebGPU + TSL engine & unified host architecture
+├── SCENE_GUIDE.md                           # Scene authoring, mobile ergonomics & UX handoff guide
+├── OBS_VIRTUAL_CAM_GUIDE.md                 # Virtual camera broadcast guide for Fogged Mirror
 ├── CLOUDFLARE_SETUP.md                      # Cloudflare Workers & GitHub Actions auto-deploy guide
 ├── scripts/
 │   ├── build-scenes-bundle.mjs              # Offline esbuild bundler for public/scenes/ -> dist/scenes/bundle.js
-│   └── build-scenes-bundle.test.ts          # Build & AudioWorklet path verification tests
-├── src/                                     # Unified React host + native Arc String app
+│   └── *.test.ts                            # Pure physics, stability, flight, mood & build unit tests
+├── src/                                     # Unified React host, Databot BLE stack & Arc String
 │   ├── main.tsx                             # React root mount
-│   ├── App.tsx                              # Arc String rAF loop, hand/pointer input & WebGPU scene host
-│   ├── index.css                            # Theme tokens & glassmorphic UI utilities
-│   ├── physics/
-│   │   ├── electricString.ts                # 2D coupled spring-mass solver, bowstring grab & proximity resonance
-│   │   └── electricString.test.ts           # Physics & resonance unit tests
-│   ├── renderer/
-│   │   ├── canvasRenderer.ts                # Feathered optical bloom, sparks, interference shimmer & hand rigs
-│   │   └── canvasRenderer.test.ts           # Opacity, shimmer & color-mixing tests
+│   ├── App.tsx                              # Scene router, universal input host & Arc String loop
+│   ├── index.css                            # Theme tokens, glass UI & gallery atmosphere styles
+│   ├── databot/
+│   │   ├── databotProtocol.ts               # Databot V2/V3 GATT UUIDs, packet framer, IMU & sensor normalizer
+│   │   ├── databotClient.ts                 # Persistent Web Bluetooth client & Virtual Databot Simulator
+│   │   ├── sceneBindings.ts                 # Curated sensor presets & behavior targets for all 12 scenes
+│   │   ├── sensorMapper.ts                  # Room Zero calibration, smoothing & debounced trigger engine
+│   │   └── databot.test.ts                  # Protocol, Home Position polarity, ToF & mapper unit tests
 │   ├── audio/
-│   │   └── electricAudio.ts                 # Procedural Web Audio electric harp, crackle & dissonant hum
+│   │   ├── electricAudio.ts                 # Procedural Web Audio electric harp, crackle & dissonant hum
+│   │   └── voiceInput.ts                    # Persistent host-level Voice & Breath microphone DSP
+│   ├── physics/
+│   │   └── electricString.ts                # 2D coupled spring-mass solver, bowstring grab & resonance
+│   ├── renderer/
+│   │   └── canvasRenderer.ts                # Feathered optical bloom, sparks, shimmer & hand rigs
 │   ├── vision/
 │   │   └── handTracker.ts                   # MediaPipe HandLandmarker wrapper with cover-fit mapping
 │   └── components/
-│       ├── HudOverlay.tsx                   # Arc String controls drawer, sensory dock & hints
+│       ├── SceneGallery.tsx                 # Floating 3-layer focus-stage gallery & wispy intro note
 │       ├── ScenePicker.tsx                  # Accessible keyboard + pointer dropdown scene switcher
-│       ├── sceneCatalog.ts                  # 5-scene catalog, ?demo= aliases & flag forwarding
-│       └── sceneCatalog.test.ts             # Catalog & URL builder unit tests
+│       ├── HudOverlay.tsx                   # Arc String left bar, Options drawer & hints
+│       ├── ControlsPanel.tsx                # Right-anchored universal Controls hub (Databot/Webcam/Voice)
+│       ├── DatabotPanel.tsx                 # Databot BLE/Simulator connection & sensor patchbay UI
+│       └── sceneCatalog.ts                  # 12-scene catalog, ?demo= aliases & gallery themes
 └── public/
-    ├── og-cover.jpg                         # Open Graph social card image
-    └── scenes/                              # Self-hosted WebGPU + Three.js r187 + TSL scenes
-        ├── index.html                       # WebGPU host shell with embedded postMessage bridge
-        └── src/
-            ├── main.js                      # WebGPU scene launcher & controls binding
-            ├── engine/                      # General-purpose WebGPU + TSL collision framework
-            │   ├── index.js                 # Barrel exports
-            │   ├── Engine.js                # WebGPURenderer, dual scenes, DRS governor, loop
-            │   ├── Quality.js               # Quality tiers, pixel budget, URL flag parser
-            │   ├── CameraRig.js             # Responsive framing, parallax rig, inspect magnifier
-            │   ├── Collider.js              # PointerCollider (plane/surface/custom) & ColliderBank
-            │   ├── CollisionTriggers.js     # CPU swept-segment CCD triggers for game logic
-            │   ├── GPUBodySystem.js         # Storage buffer + compute + instanced mesh helper
-            │   ├── DepthOfField.js          # 3-pass ½-res Vogel-disc optical depth of field
-            │   ├── PostPipeline.js          # Shared-lens HDR pipeline (haze, DoF, bloom, CA, ACES)
-            │   ├── Lighting.js              # Procedural gobo SpotLight & PMREM environment builder
-            │   ├── LightShaft.js            # Analytical progressive-blur volumetric light shaft
-            │   ├── AudioEngine.js           # Procedural AudioWorklet soundscape controller
-            │   ├── audio-worklet.js         # 48 kHz ASMR/physical-modeling AudioWorklet processor
-            │   ├── BreathInput.js           # 3-phase microphone breath input controller
-            │   ├── breath-worklet.js        # Breath DSP AudioWorklet processor
-            │   ├── HandInput.js             # MediaPipe + One Euro Filter 5-digit webcam tracking
-            │   └── tsl/
-            │       ├── noise.js             # Analytical 3D noiseGradient, curlNoise, quaternion ops
-            │       ├── physics.js           # Dipole wake, vortex swirl, swept-sphere CCD, capsule SDF
-            │       └── shadows.js           # Soft Vogel-disc point-light PCF shadow filter
-            └── examples/
-                ├── moss-tree/               # Macro moss-covered tree + dandelion pappus + Drift Blooms
-                ├── snow-and-light/          # Frozen-glass snowflakes + Starlight Drift
-                ├── dog-fur/                 # Touch-first macro petting dog fur (Labrador, Husky, Bernese)
-                └── film-bloom/              # 9-band CIE thin-film water optics & capillary ripples
+    ├── gallery/                             # Paired 3-layer WebP backdrop & foreground assets for all 12 scenes
+    ├── scenes/                              # Self-hosted WebGPU + Three.js r187 + TSL engine & 4 scenes
+    │   └── src/
+    │       ├── engine/                      # General-purpose WebGPU + TSL collision framework
+    │       └── examples/                    # moss-tree, snow-and-light, dog-fur, film-bloom
+    ├── rocky/                               # 5-digit Eridian companion with 2-bone IK & 3D limb collisions
+    ├── yeti/                                # Cryptid (Yeti / Bigfoot) fur & emotional mood simulation
+    ├── stephenson/                          # Stephenson Bot rapid discovery engine
+    ├── telomere/                            # Cryo-EM 3D DNA T-loop stretching & Shelterin docking
+    ├── eagle/                               # Winter Eagle aerodynamic birch canopy flight
+    ├── mirror/                              # Fogged Mirror condensation shader & Gemini Neon Glass
+    └── bonfire/                             # Volumetric 3D living bonfire hearth
 ```
 
 ---
@@ -215,7 +232,7 @@ engine.addSystem( {
 engine.start();
 ```
 
-See [`ARCHITECTURE.md`](ARCHITECTURE.md) for the full technical architecture breakdown and [`CLOUDFLARE_SETUP.md`](CLOUDFLARE_SETUP.md) for deployment instructions.
+See [`ARCHITECTURE.md`](ARCHITECTURE.md), [`SCENE_GUIDE.md`](SCENE_GUIDE.md), and [`CLOUDFLARE_SETUP.md`](CLOUDFLARE_SETUP.md) for the full technical architecture, scene authoring contract, and deployment instructions.
 
 ---
 

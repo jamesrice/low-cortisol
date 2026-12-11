@@ -710,7 +710,12 @@ function animate(now) {
   if (databotMod && (typeof databotMod.pointX === 'number' || typeof databotMod.pointY === 'number')) {
     const px = typeof databotMod.pointX === 'number' ? databotMod.pointX : 0;
     const py = typeof databotMod.pointY === 'number' ? databotMod.pointY : 0;
-    pointerWorld3D.set(px * 1.45, 1.45 + py * 0.85, 1.55);
+    pointerWorld3D.set(px * 1.55, 1.45 + py * 0.95, 1.55);
+    // Gently raise Rocky's Point claw (digit 1) when user tilts Databot so tracking is immediately visible!
+    if (Math.hypot(px, py) > 0.24 && stability.limbs[1]?.state === 'grounded') {
+      triggerDigit(1, false);
+    }
+    targetAzimuth += (px * 0.36 - targetAzimuth) * Math.min(1, dt * 2.2);
   } else if (voiceFrame && voiceFrame.active && voiceFrame.level > 0.16) {
     const vx = ((voiceFrame.pitch ?? 0.5) - 0.5) * 1.9;
     pointerWorld3D.set(vx, 1.35 + voiceFrame.level * 0.75, 1.55);

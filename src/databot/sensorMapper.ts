@@ -121,9 +121,17 @@ export class DatabotSensorMapper {
       if (typeof val === 'number' && Number.isFinite(val)) {
         const ch = key as DatabotChannelId;
         this.latestChannels[ch] = val;
-        // Lazily initialize room zero on first sample if never calibrated yet
+        // Lazily initialize room zero on first usable sample (skip CO2 cold-start 400ppm placeholder)
         if (this.roomZeros[ch] === undefined) {
-          this.roomZeros[ch] = val;
+          if (ch !== 'co2' || val > 405) {
+            this.roomZeros[ch] = val;
+          }
+        } else if (
+          (ch === 'humidity' || ch === 'co2' || ch === 'voc') &&
+          val < (this.roomZeros[ch] as number)
+        ) {
+          // Gently track downward if room air settles calmer than initial reading
+          this.roomZeros[ch] = (this.roomZeros[ch] as number) * 0.96 + val * 0.04;
         }
       }
     }

@@ -50,15 +50,31 @@ test('battery parser handles V3 BP percent, V3 voltage curve, and V2 B percent',
   assert.equal(voltsToBatteryPercent(3.3), 0);
 });
 
-test('DatabotSampleNormalizer auto-scales V2 (m/s^2) and V3 (g) accelerations identically', () => {
+test('DatabotSampleNormalizer maps Databot Home Position roll/pitch polarity and V2/V3 scales accurately', () => {
   const v3Norm = new DatabotSampleNormalizer();
-  const v3Flat = v3Norm.normalize(parseDatabotLine('m0.1;a0;s0;f1.0;')!, 0.1);
-  assert.ok(v3Flat.channels.tilt !== undefined && v3Flat.channels.tilt < 0.5);
+  const v3Flat = v3Norm.normalize(parseDatabotLine('m0.1;a0.01;s-0.01;f1.0;')!, 0.1);
+  assert.ok(v3Flat.channels.tilt !== undefined && v3Flat.channels.tilt < 1.5);
+  assert.equal(v3Flat.channels.roll, 0); // inside 2.5 deg center deadband
+  assert.equal(v3Flat.channels.pitch, 0);
   assert.ok(v3Flat.channels.shake !== undefined && v3Flat.channels.shake < 0.05);
 
-  const v3Tilt45 = v3Norm.normalize(parseDatabotLine('m0.2;a0.707;s0;f0.707;')!, 0.2);
-  assert.ok(Math.abs((v3Tilt45.channels.tilt ?? 0) - 45) < 1);
-  assert.ok(Math.abs((v3Tilt45.channels.roll ?? 0) - 45) < 1);
+  // Home Position: banking right dips +Y down (ay < 0) -> positive roll (+right)
+  const v3BankRight = v3Norm.normalize(parseDatabotLine('m0.2;a0;s-0.707;f0.707;')!, 0.2);
+  assert.ok((v3BankRight.channels.roll ?? 0) > 40 && (v3BankRight.channels.roll ?? 0) < 44);
+  assert.equal(v3BankRight.channels.pitch, 0);
+
+  // Banking left lifts +Y up (ay > 0) -> negative roll (-left)
+  const v3BankLeft = v3Norm.normalize(parseDatabotLine('m0.3;a0;s0.707;f0.707;')!, 0.3);
+  assert.ok((v3BankLeft.channels.roll ?? 0) < -40 && (v3BankLeft.channels.roll ?? 0) > -44);
+
+  // Pitching nose up lifts +X up (ax > 0) -> positive pitch (+up)
+  const v3PitchUp = v3Norm.normalize(parseDatabotLine('m0.4;a0.707;s0;f0.707;')!, 0.4);
+  assert.ok((v3PitchUp.channels.pitch ?? 0) > 40 && (v3PitchUp.channels.pitch ?? 0) < 44);
+  assert.equal(v3PitchUp.channels.roll, 0);
+
+  // Pitching nose down dips +X down (ax < 0) -> negative pitch (-down)
+  const v3PitchDown = v3Norm.normalize(parseDatabotLine('m0.5;a-0.707;s0;f0.707;')!, 0.5);
+  assert.ok((v3PitchDown.channels.pitch ?? 0) < -40 && (v3PitchDown.channels.pitch ?? 0) > -44);
 
   const v2Norm = new DatabotSampleNormalizer();
   const v2Flat = v2Norm.normalize(parseDatabotLine('m0.1;a0;s0;f9.81;')!, 0.1);
@@ -69,12 +85,16 @@ test('DatabotSampleNormalizer auto-scales V2 (m/s^2) and V3 (g) accelerations id
   assert.ok((v2Shake.channels.shake ?? 0) > 0.9);
 });
 
-test('DatabotSampleNormalizer ignores unplugged temp probe (-127) and clamps tiny negative lux', () => {
+test('DatabotSampleNormalizer ignores unplugged temp probe (-127), clamps dark lux, and releases ToF out-of-range', () => {
   const norm = new DatabotSampleNormalizer();
   const sample = norm.normalize(parseDatabotLine('m1.0;t-127.0;l-0.4;d320;')!, 1.0);
   assert.equal(sample.channels.temp, undefined);
   assert.equal(sample.channels.light, 0);
   assert.equal(sample.channels.distance, 32);
+
+  // VL53L1X open-air sentinel (8190mm) must release cleanly to 400cm instead of freezing at last distance
+  const openAir = norm.normalize(parseDatabotLine('m1.1;d8190;')!, 1.1);
+  assert.equal(openAir.channels.distance, 400);
 });
 
 test('buildDatabotConfigJson emits valid compact Databot V3 JSON config', () => {
@@ -93,21 +113,21 @@ test('DatabotSensorMapper applies Room Zero baselines, smoothing, and debounced 
   const mapper = new DatabotSensorMapper();
   const bindings = createDefaultBindingsForScene('bonfire');
 
-  // Initial room reading: CO2 at 600 ppm (auto-captured as Room Zero)
+  // Initial room reading: Humidity at 32% (auto-captured as Room Zero)
   const calm = mapper.evaluate(
     'bonfire',
     bindings,
-    { timestampSec: 1, raw: {}, batteryPercent: 90, channels: { co2: 600, sound: 30, tilt: 0, shake: 0.05 } },
+    { timestampSec: 1, raw: {}, batteryPercent: 90, channels: { humidity: 32, sound: 30, tilt: 0, shake: 0.05 } },
     1
   );
   assert.equal(calm.packet.values.stoke, 0);
   assert.deepEqual(calm.packet.triggers, []);
 
-  // Exhale spikes CO2 +450 ppm above room baseline -> stoke rises strongly!
+  // Warm exhale spikes humidity +18% above room baseline -> stoke rises strongly!
   const exhale = mapper.evaluate(
     'bonfire',
     bindings,
-    { timestampSec: 1.5, raw: {}, batteryPercent: 90, channels: { co2: 1050, sound: 90, tilt: 45, shake: 1.4 } },
+    { timestampSec: 1.5, raw: {}, batteryPercent: 90, channels: { humidity: 50, sound: 90, tilt: 45, shake: 1.4 } },
     1.5
   );
   assert.ok(exhale.packet.values.stoke > 0.2);
@@ -117,7 +137,7 @@ test('DatabotSensorMapper applies Room Zero baselines, smoothing, and debounced 
   const repeat = mapper.evaluate(
     'bonfire',
     bindings,
-    { timestampSec: 1.7, raw: {}, batteryPercent: 90, channels: { co2: 1050, sound: 90, tilt: 45, shake: 1.5 } },
+    { timestampSec: 1.7, raw: {}, batteryPercent: 90, channels: { humidity: 50, sound: 90, tilt: 45, shake: 1.5 } },
     1.7
   );
   assert.deepEqual(repeat.packet.triggers, []);
