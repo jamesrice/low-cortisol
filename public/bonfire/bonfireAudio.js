@@ -460,6 +460,32 @@ export function createBonfireAudio() {
     osc.stop(t0 + 0.038);
   }
 
+  function playPyrolysisFlare(intensity, pan) {
+    if (!ctx || !pinkBuffer || !master) return;
+    const t0 = ctx.currentTime;
+    const src = ctx.createBufferSource();
+    src.buffer = pinkBuffer;
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(240, t0);
+    bp.frequency.exponentialRampToValueAtTime(780 + intensity * 380, t0 + 0.14);
+    bp.frequency.exponentialRampToValueAtTime(280, t0 + 0.42);
+    bp.Q.value = 1.65;
+
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.linearRampToValueAtTime(0.095 + intensity * 0.085, t0 + 0.055);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.44);
+
+    const panner = makeStereoPanner(ctx, pan);
+    src.connect(bp);
+    bp.connect(g);
+    g.connect(panner);
+    panner.connect(master);
+    src.start(t0, Math.random() * 2.5, 0.46);
+    playCrackleTick(intensity * 0.82, pan * 0.5, 0.035);
+  }
+
   function triggerEvent(ev) {
     if (!enabled || !ctx || ctx.state !== 'running') return;
     const pan = clamp((ev.x || 0) * 1.4, -0.82, 0.82);
@@ -469,6 +495,8 @@ export function createBonfireAudio() {
       playResinPop(ev.intensity, pan);
     } else if (ev.type === 'settle') {
       playLogSettle(ev.intensity, pan);
+    } else if (ev.type === 'pyrolysis') {
+      playPyrolysisFlare(ev.intensity, pan);
     }
   }
 
@@ -477,9 +505,10 @@ export function createBonfireAudio() {
     const now = ctx.currentTime;
     const t = state.time;
 
-    // 1. Dynamic thermal roar & oxygen stoke flare
-    const roarFreq = 95 + state.baseIntensity * 65 + state.oxygen * 145 + state.flicker * 24;
-    const roarVol = 0.24 + state.baseIntensity * 0.18 + state.oxygen * 0.26;
+    // 1. Dynamic thermal roar & oxygen stoke flare (enriched gently by living hearth tending memory)
+    const tending = state.tendingEnergy || 0;
+    const roarFreq = 95 + state.baseIntensity * 65 + state.oxygen * 145 + tending * 22 + state.flicker * 24;
+    const roarVol = 0.24 + state.baseIntensity * 0.18 + state.oxygen * 0.26 + tending * 0.055;
     roarFilter.frequency.setTargetAtTime(roarFreq, now, 0.08);
     roarGain.gain.setTargetAtTime(roarVol, now, 0.08);
 
@@ -489,8 +518,8 @@ export function createBonfireAudio() {
     whooshFilter.frequency.setTargetAtTime(260 + state.oxygen * 340, now, 0.07);
     whooshGain.gain.setTargetAtTime(whooshVol, now, 0.07);
 
-    // 3. Delicate continuous sap sizzle scales with coal heat
-    sizzleGain.gain.setTargetAtTime(0.012 + state.coalHeat * 0.014, now, 0.15);
+    // 3. Delicate continuous sap sizzle scales with coal heat + hearth memory
+    sizzleGain.gain.setTargetAtTime(0.012 + state.coalHeat * 0.014 + tending * 0.006, now, 0.15);
 
     // 4. Interactive touch/hand aerodynamic spark rustle
     const swirlEnergy = state.swirlActive * clamp(state.swirlSpeed * 0.35, 0, 1);

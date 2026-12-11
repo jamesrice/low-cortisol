@@ -105,15 +105,27 @@ let neonBusy = false;
 selGeminiModel.value = getSavedModel();
 inputGeminiKey.value = getSavedApiKey();
 
-// Transient bottom-center phrase pill
+// Transient bottom-center phrase pill (auto-dismisses initial welcome cue on first wipe/breath)
 let pillTimer = null;
-function showPhrase(msg, durationMs = 2800) {
+let welcomeCueActive = false;
+function dismissWelcomeCue() {
+  if (!welcomeCueActive) return;
+  welcomeCueActive = false;
+  phrasePill.classList.remove('is-visible');
+  if (pillTimer) {
+    window.clearTimeout(pillTimer);
+    pillTimer = null;
+  }
+}
+function showPhrase(msg, durationMs = 2800, isWelcome = false) {
   if (vcamClean) return;
+  welcomeCueActive = isWelcome;
   phrasePill.textContent = msg;
   phrasePill.classList.add('is-visible');
   if (pillTimer) window.clearTimeout(pillTimer);
   pillTimer = window.setTimeout(() => {
     phrasePill.classList.remove('is-visible');
+    welcomeCueActive = false;
     pillTimer = null;
   }, durationMs);
 }
@@ -808,6 +820,10 @@ function tick(nowMs) {
     p.prevY = p.y;
   }
 
+  if (welcomeCueActive && (brushes.length > 0 || breath.blowing)) {
+    dismissWelcomeCue();
+  }
+
   // 4. Advance Gravity Water Droplets & feed their clear trails into the condensation shader
   const dropletTrails = droplets.step(dt, approxFogLevel);
   for (const t of dropletTrails) {
@@ -850,7 +866,7 @@ function tick(nowMs) {
 
 window.requestAnimationFrame(tick);
 
-// Welcome cue (auto-hidden in ?vcam=1 mode)
+// Vanishing welcome cue (auto-hidden in ?vcam=1 mode and dismissed immediately on first wipe/breath)
 if (!vcamClean) {
-  showPhrase('Drag to wipe the steamed glass · Click Camera & Mic icons top-right to go live', 4400);
+  showPhrase('Drag to wipe the steamed glass · Hold Space or breathe to re-fog', 4200, true);
 }

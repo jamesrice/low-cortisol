@@ -143,10 +143,13 @@ void main() {
     float plumeNoise = fbm(delta * 4.5 + vec2(uTime * 0.6, -uTime * 0.85));
     float organicRadius = uBreath.z * (0.78 + 0.48 * plumeNoise);
     float core = smoothstep(organicRadius * 1.45, 0.0, dist);
-    // Warm breath billows slightly faster near center, with misty outer halo
+    // Warm breath billows slightly faster near center, with misty outer halo.
+    // Thermal ghost-memory: paths previously traced by warm skin oils resist fresh micro-droplets,
+    // causing earlier doodles & handprints to softly reappear as ghost outlines when re-fogged!
     float deposit = (core * core * 0.85 + smoothstep(organicRadius * 2.1, 0.0, dist) * 0.28)
       * uBreath.w * uDt * 1.65;
-    fog = clamp(fog + deposit * (1.0 - fog * 0.25), 0.0, 1.0);
+    float thermalResist = smoothstep(0.05, 0.86, doodle) * 0.48;
+    fog = clamp(fog + deposit * (1.0 - fog * 0.25) * (1.0 - thermalResist), 0.0, 1.0);
     heat = clamp(heat + core * uBreathWarmth * uBreath.w * uDt * 2.4, 0.0, 1.0);
     // Fresh steam gently softens old damp streaks
     streak = max(0.0, streak - deposit * 0.45);
@@ -190,10 +193,11 @@ void main() {
       streak = clamp(streak + wipedAway * (0.45 + 0.55 * bB.z) * (0.6 + 0.4 * streakRibs), 0.0, 1.0);
 
       if (bB.w > 0.5 && mask > 0.35) {
-        doodle = max(doodle, mask * 0.95);
+        // Finger doodle leaves crisp thermal & skin-oil ghost memory
+        doodle = max(doodle, mask * 0.96);
       } else if (mask > 0.45) {
-        // Big palm swipe erases old doodle memory too
-        doodle = max(0.0, doodle - mask * 0.85);
+        // Palm swipe softens previous sharp doodles while imprinting a softer warm handprint ghost
+        doodle = max(doodle * 0.62, mask * 0.44);
       }
     }
   }
@@ -205,7 +209,8 @@ void main() {
   float evap = uEvapRate * thinBoost * (1.0 - heat * 0.65) * uDt;
   fog = max(0.0, fog - evap);
   streak = max(0.0, streak - uDt * 0.085);
-  doodle = max(0.0, doodle - uDt * 0.008);
+  // Slow thermal ghost cooling (~3 minutes of lingering phantom drawing memory)
+  doodle = max(0.0, doodle - uDt * 0.0055);
 
   fragColor = vec4(fog, streak, heat, doodle);
 }
@@ -375,6 +380,7 @@ void main() {
   float fog = field.r;
   float streak = field.g;
   float heat = field.b;
+  float ghostMem = field.a;
 
   // Spatial gradient of fog field -> raised wet meniscus catchlight along wiped edges!
   vec2 e = vec2(1.0 / 512.0, 1.0 / 288.0) * 1.75;
@@ -422,6 +428,13 @@ void main() {
 
   // Warm fresh breath plume micro-luminance
   col += vec3(0.11, 0.14, 0.17) * heat * fog * 0.45;
+
+  // Subtle translucent glass-clarity ghosting where old skin-oil memory meets fresh steam
+  if (ghostMem > 0.06 && fog > 0.12) {
+    float ghostReveal = smoothstep(0.06, 0.78, ghostMem) * smoothstep(0.12, 0.55, fog) * (0.35 + 0.65 * heat);
+    col = mix(col, sharp, ghostReveal * 0.22);
+    col += vec3(0.14, 0.20, 0.26) * ghostReveal * 0.14;
+  }
 
   // Fine frosty crystalline micro-glitter texture inside dense condensation
   float frostSparkle = pow(max(0.0, 1.0 - length(beadN) * 2.1), 3.0);

@@ -38,6 +38,7 @@ export interface HudOverlayProps {
   handsCount: number;
   audioEnabled: boolean;
   onToggleAudio: () => void;
+  hasInteracted: boolean;
   toastMessage: string | null;
   stats: HudStats;
 }
@@ -77,6 +78,7 @@ export function HudOverlay({
   handsCount,
   audioEnabled,
   onToggleAudio,
+  hasInteracted,
   toastMessage,
   stats,
 }: HudOverlayProps) {
@@ -98,7 +100,7 @@ export function HudOverlay({
     <>
       {/* Top-Left World Bar: Explore · Scene Picker · Strum/Draw · Options · Universal Audio Output */}
       <aside
-        className="fixed top-4 left-4 z-30 flex flex-col items-start gap-2 max-w-[calc(100vw-136px)] sm:max-w-[calc(100vw-176px)] pointer-events-none"
+        className="fixed lc-hud-top-left z-30 flex flex-col items-start gap-2 max-w-[calc(100vw-116px)] sm:max-w-[calc(100vw-164px)] pointer-events-none"
         aria-label="Scene navigation and options"
       >
         <div className="lc-glass pointer-events-auto flex items-center gap-1 p-1 rounded-xl overflow-visible">
@@ -150,7 +152,7 @@ export function HudOverlay({
             onClick={onToggleOptions}
             aria-expanded={optionsOpen}
             aria-controls="arc-options-panel"
-            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+            className={`inline-flex items-center gap-1.5 px-2 sm:px-2.5 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
               optionsOpen
                 ? 'bg-[var(--accent-soft)] text-[var(--accent)] font-semibold'
                 : 'text-[var(--muted)] hover:text-[var(--text)] hover:bg-white/5'
@@ -186,7 +188,7 @@ export function HudOverlay({
         {optionsOpen && (
           <section
             id="arc-options-panel"
-            className="lc-glass pointer-events-auto w-[min(308px,calc(100vw-24px))] p-3.5 rounded-xl flex flex-col gap-3 text-xs max-h-[calc(100vh-92px)] overflow-y-auto"
+            className="lc-glass lc-drawer-max-h pointer-events-auto w-[min(308px,calc(100vw-24px))] p-3.5 rounded-xl flex flex-col gap-3 text-xs overflow-y-auto"
             aria-label="Arc String scene options"
           >
             {/* Mobile Strum/Draw Switcher */}
@@ -378,8 +380,13 @@ export function HudOverlay({
         </div>
       )}
 
-      {/* Calm Bottom Interaction Hint */}
-      <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-10 pointer-events-none max-w-[calc(100vw-32px)]">
+      {/* Vanishing First-Touch Hint (fades away permanently after the first interaction) */}
+      <div
+        className={`fixed lc-hud-bottom left-1/2 -translate-x-1/2 z-10 pointer-events-none max-w-[calc(100vw-32px)] transition-all duration-700 ${
+          hasInteracted ? 'opacity-0 translate-y-2' : 'opacity-100 translate-y-0'
+        }`}
+        aria-hidden={hasInteracted}
+      >
         <p className="lc-glass m-0 px-3.5 py-1.5 rounded-lg text-[11px] sm:text-xs text-[var(--muted)] text-center whitespace-nowrap overflow-hidden text-ellipsis">
           <span className="hidden sm:inline">{hintText}</span>
           <span className="sm:hidden">{mobileHintText}</span>

@@ -130,10 +130,31 @@ export interface ElectricString {
   seed: number;
   /** Last pluck timestamp in seconds (for cooldown) */
   lastPluckTime: number;
+  /** Optional short delay timer (s) to capture peak displacement phosphor afterimage after a strong pluck */
+  pendingAfterimageTimer?: number;
+  /** Pending afterimage intensity (0..1) */
+  pendingAfterimageIntensity?: number;
   /** Active bowstring pull/grab coupling from a pressed mouse or touch point */
   grab: SpringGrabState | null;
   /** Optional dynamic anchor tag (e.g. held by a pinched hand) */
   heldBy?: string | null;
+}
+
+export interface PlasmaAfterimage {
+  px: Float32Array;
+  py: Float32Array;
+  palette: Exclude<ElectricPaletteId, 'spectrum'>;
+  life: number;
+  maxLife: number;
+  intensity: number;
+}
+
+export type HarmonicRatioName = 'unison' | 'fifth' | 'octave';
+
+export interface HarmonicLockResult {
+  locked: boolean;
+  ratioName: HarmonicRatioName | null;
+  strength: number; // 0..1
 }
 
 export interface SparkParticle {
@@ -193,6 +214,9 @@ export interface ProximityResonancePair {
   distance: number;
   intensity: number; // 0..1
   palette: Exclude<ElectricPaletteId, 'spectrum'>;
+  /** 0..1 strength when the two string lengths lock into a pure consonant ratio (1:1, 3:2, 2:1) */
+  harmonicLock: number;
+  harmonicRatioName: HarmonicRatioName | null;
 }
 
 export interface ProximityResonanceState {
@@ -206,6 +230,8 @@ export interface ProximityResonanceState {
   beatHz: number;
   /** Spatial stereo pan of the strongest vibrating pair (-0.85..0.85) */
   pan: number;
+  /** 0..1 aggregate consonant harmonic lock-in strength across active nearby pairs */
+  harmonicLockIntensity: number;
   /** Active nearby vibrating string pairs for subtle visual field filaments */
   activePairs: ProximityResonancePair[];
 }
@@ -214,6 +240,7 @@ export interface SimulationState {
   strings: ElectricString[];
   sparks: SparkParticle[];
   coronaArcs: CoronaArc[];
+  afterimages: PlasmaAfterimage[];
   proximityResonance: ProximityResonanceState;
   nextId: number;
   spectrumCursor: number;
@@ -227,6 +254,7 @@ const MAX_SPARKS = 460;
 const MAX_STRINGS = 16;
 const MAX_PULL_SNAP_DIST = 68;
 const MAX_NODE_DISPLACEMENT = 135;
+const MAX_AFTERIMAGES = 10;
 export const PROXIMITY_RESONANCE_RADIUS = 290;
 
 export function createEmptyProximityResonance(): ProximityResonanceState {
@@ -236,8 +264,66 @@ export function createEmptyProximityResonance(): ProximityResonanceState {
     dissonanceRatio: 1.06,
     beatHz: 3.2,
     pan: 0,
+    harmonicLockIntensity: 0,
     activePairs: [],
   };
+}
+
+/**
+ * Pure detector for consonant harmonic length ratios between two strings:
+ * 1:1 (unison), 3:2 (perfect fifth), and 2:1 (octave).
+ */
+export function computeHarmonicLock(lenA: number, lenB: number): HarmonicLockResult {
+  const shortLen = Math.min(lenA, lenB);
+  const longLen = Math.max(lenA, lenB);
+  if (shortLen < 20 || longLen < 20) {
+    return { locked: false, ratioName: null, strength: 0 };
+  }
+  const ratio = longLen / shortLen;
+  const targets: Array<{ name: HarmonicRatioName; target: number; tol: number }> = [
+    { name: 'unison', target: 1.0, tol: 0.048 },
+    { name: 'fifth', target: 1.5, tol: 0.058 },
+    { name: 'octave', target: 2.0, tol: 0.068 },
+  ];
+  let bestName: HarmonicRatioName | null = null;
+  let bestStrength = 0;
+  for (const item of targets) {
+    const err = Math.abs(ratio - item.target);
+    if (err < item.tol) {
+      const s = Math.pow(1 - err / item.tol, 0.72);
+      if (s > bestStrength) {
+        bestStrength = s;
+        bestName = item.name;
+      }
+    }
+  }
+  return {
+    locked: bestStrength > 0.15,
+    ratioName: bestName,
+    strength: bestStrength,
+  };
+}
+
+/** Snapshot a string's current deformed curve as a fading plasma phosphor afterimage. */
+export function capturePlasmaAfterimage(
+  state: SimulationState,
+  str: ElectricString,
+  intensity = 0.85
+): void {
+  if (str.nodeCount < 3) return;
+  const clamped = Math.max(0.2, Math.min(1, intensity));
+  if (state.afterimages.length >= MAX_AFTERIMAGES) {
+    state.afterimages.shift();
+  }
+  const maxLife = 1.35 + clamped * 0.55;
+  state.afterimages.push({
+    px: new Float32Array(str.px),
+    py: new Float32Array(str.py),
+    palette: str.palette,
+    life: maxLife,
+    maxLife,
+    intensity: clamped,
+  });
 }
 
 // Lush Lydian-pentatonic frequencies (C3 .. G5) for calm, always-consonant electric chords
@@ -268,6 +354,7 @@ export function createSimulationState(): SimulationState {
     strings: [],
     sparks: [],
     coronaArcs: [],
+    afterimages: [],
     proximityResonance: createEmptyProximityResonance(),
     nextId: 1,
     spectrumCursor: 0,
@@ -410,6 +497,7 @@ export function applyPreset(
   state.strings = [];
   state.sparks = [];
   state.coronaArcs = [];
+  state.afterimages = [];
   state.proximityResonance = createEmptyProximityResonance();
   state.spectrumCursor = 0;
 
@@ -484,6 +572,7 @@ export function applyPreset(
 export function clearStrings(state: SimulationState): void {
   state.strings = [];
   state.coronaArcs = [];
+  state.afterimages = [];
   state.proximityResonance = createEmptyProximityResonance();
 }
 
@@ -648,6 +737,7 @@ export function computeProximityResonance(
   let weightedDissonance = 0;
   let weightedBeat = 0;
   let weightedPan = 0;
+  let maxHarmonicLock = 0;
 
   for (let i = 0; i < strings.length; i++) {
     const a = strings[i];
@@ -681,6 +771,12 @@ export function computeProximityResonance(
       const idxA = Math.max(1, Math.min(a.nodeCount - 2, Math.round(closest.tA * (a.nodeCount - 1))));
       const idxB = Math.max(1, Math.min(b.nodeCount - 2, Math.round(closest.tB * (b.nodeCount - 1))));
 
+      const lenA = stringLength(a);
+      const lenB = stringLength(b);
+      const harmonic = computeHarmonicLock(lenA, lenB);
+      const pairHarmonicLock = harmonic.locked ? Math.min(1, harmonic.strength * Math.min(1, pairIntensity * 1.35)) : 0;
+      if (pairHarmonicLock > maxHarmonicLock) maxHarmonicLock = pairHarmonicLock;
+
       activePairs.push({
         stringAId: a.id,
         stringBId: b.id,
@@ -691,10 +787,12 @@ export function computeProximityResonance(
         distance: closest.dist,
         intensity: pairIntensity,
         palette: a.palette,
+        harmonicLock: pairHarmonicLock,
+        harmonicRatioName: harmonic.ratioName,
       });
 
-      const freqA = computeStringFrequency(stringLength(a), Math.max(viewportWidth, 1200));
-      const freqB = computeStringFrequency(stringLength(b), Math.max(viewportWidth, 1200));
+      const freqA = computeStringFrequency(lenA, Math.max(viewportWidth, 1200));
+      const freqB = computeStringFrequency(lenB, Math.max(viewportWidth, 1200));
       // Brooding sub-octave fundamental (65..220 Hz)
       const pairBaseFreq = Math.max(62, Math.min(220, ((freqA + freqB) * 0.5) * 0.45));
       // Close minor-second detuned cluster (1.055..1.082), pulled slightly tighter as strings get closer
@@ -726,6 +824,7 @@ export function computeProximityResonance(
     dissonanceRatio: weightedDissonance / totalWeight,
     beatHz: weightedBeat / totalWeight,
     pan: weightedPan / totalWeight,
+    harmonicLockIntensity: maxHarmonicLock,
     activePairs,
   };
 }
@@ -815,6 +914,12 @@ export function exciteString(
   str.lastPluckTime = state.time;
   state.totalPlucks += 1;
 
+  // Schedule a phosphor afterimage snapshot at peak deflection (~38ms after a strong pluck)
+  if (!suppressSparks && strength >= 0.62) {
+    str.pendingAfterimageTimer = 0.038;
+    str.pendingAfterimageIntensity = Math.min(1, 0.45 + strength * 0.55);
+  }
+
   const contactIdx = Math.max(1, Math.min(N - 2, Math.round(centerIdx)));
   const contactX = str.px[contactIdx];
   const contactY = str.py[contactIdx];
@@ -890,6 +995,9 @@ export function interactTouchesWithStrings(
       const pullRatio = Math.min(1, str.grab.pullDist / MAX_PULL_SNAP_DIST);
       str.grab = null;
       if (pullRatio > 0.14) {
+        if (pullRatio > 0.34) {
+          capturePlasmaAfterimage(state, str, 0.45 + pullRatio * 0.55);
+        }
         const dispX = str.px[idx] - restX;
         const dispY = str.py[idx] - restY;
         const normalSign = dispX * nx + dispY * ny >= 0 ? -1 : 1;
@@ -914,6 +1022,7 @@ export function interactTouchesWithStrings(
 
     if (pullDist > MAX_PULL_SNAP_DIST) {
       // Pulled past tension snap threshold -> string slips off finger and snaps back!
+      capturePlasmaAfterimage(state, str, 0.96);
       const normalSign = pullX * nx + pullY * ny >= 0 ? -1 : 1;
       str.grab = null;
       const ev = exciteString(
@@ -1261,6 +1370,14 @@ export function stepSimulation(
     const avgEnergy = sumEnergy / Math.max(1, N - 2);
     str.energy = Math.min(2.0, str.energy * Math.exp(-dt * 1.4) + avgEnergy * (1 - Math.exp(-dt * 8)));
     str.anchorFlash = Math.max(0, str.anchorFlash - dt * 2.2);
+
+    if (str.pendingAfterimageTimer && str.pendingAfterimageTimer > 0) {
+      str.pendingAfterimageTimer -= dt;
+      if (str.pendingAfterimageTimer <= 0) {
+        str.pendingAfterimageTimer = 0;
+        capturePlasmaAfterimage(state, str, str.pendingAfterimageIntensity ?? 0.72);
+      }
+    }
   }
 
   // Inter-string electromagnetic sympathetic coupling + proximity dissonant resonance telemetry
@@ -1312,16 +1429,61 @@ export function stepSimulation(
     // Smooth attack (~95ms) and atmospheric release (~540ms) so sequential multi-string flicks sustain resonance cleanly
     const alpha = rawRes.intensity > prev.intensity ? 1 - Math.exp(-dt * 11.0) : 1 - Math.exp(-dt * 1.85);
     const nextIntensity = prev.intensity + (rawRes.intensity - prev.intensity) * alpha;
+    const lockAlpha =
+      rawRes.harmonicLockIntensity > prev.harmonicLockIntensity
+        ? 1 - Math.exp(-dt * 9.0)
+        : 1 - Math.exp(-dt * 2.2);
+    const nextHarmonicLock =
+      prev.harmonicLockIntensity + (rawRes.harmonicLockIntensity - prev.harmonicLockIntensity) * lockAlpha;
     state.proximityResonance = {
       intensity: nextIntensity < 0.002 ? 0 : nextIntensity,
       baseFreqHz: rawRes.intensity > 0 ? rawRes.baseFreqHz : prev.baseFreqHz,
       dissonanceRatio: rawRes.intensity > 0 ? rawRes.dissonanceRatio : prev.dissonanceRatio,
       beatHz: rawRes.intensity > 0 ? rawRes.beatHz : prev.beatHz,
       pan: rawRes.intensity > 0 ? rawRes.pan : prev.pan,
+      harmonicLockIntensity: nextHarmonicLock < 0.005 ? 0 : nextHarmonicLock,
       activePairs: rawRes.activePairs,
     };
+
+    // Gentle rising white-gold crystalline motes when a pair locks into a pure harmonic ratio
+    if (config.sparkIntensity > 0.1 && nextHarmonicLock > 0.35 && state.sparks.length < MAX_SPARKS - 4) {
+      for (const pair of rawRes.activePairs) {
+        if (pair.harmonicLock > 0.35 && Math.random() < dt * 11 * pair.harmonicLock * config.sparkIntensity) {
+          const t = 0.25 + Math.random() * 0.5;
+          const mx = pair.fromX + (pair.toX - pair.fromX) * t;
+          const my = pair.fromY + (pair.toY - pair.fromY) * t;
+          const maxLife = 0.65 + Math.random() * 0.55;
+          state.sparks.push({
+            x: mx,
+            y: my,
+            prevX: mx,
+            prevY: my,
+            vx: (Math.random() - 0.5) * 32,
+            vy: -(110 + Math.random() * 140),
+            life: maxLife,
+            maxLife,
+            size: 1.4 + Math.random() * 1.4,
+            coreColor: '#ffffff',
+            tailColor: '#ffe79a',
+          });
+        }
+      }
+    }
   } else {
     state.proximityResonance = createEmptyProximityResonance();
+  }
+
+  // Decay plasma afterimage trails smoothly
+  if (state.afterimages.length > 0) {
+    let aiWrite = 0;
+    for (let i = 0; i < state.afterimages.length; i++) {
+      const ghost = state.afterimages[i];
+      ghost.life -= dt;
+      if (ghost.life > 0) {
+        state.afterimages[aiWrite++] = ghost;
+      }
+    }
+    state.afterimages.length = aiWrite;
   }
 
   // Integrate spark particles with mild gravity and aerodynamic drag

@@ -426,7 +426,7 @@ export function SceneGallery({ initialSceneId = 'moss', onEnterScene }: SceneGal
       </div>
 
       {/* Minimal unboxed top bar: CORTISOL brand mark + live index */}
-      <header className="fixed top-0 left-0 right-0 z-40 flex items-center justify-between px-6 sm:px-10 pt-5 sm:pt-7 pointer-events-none">
+      <header className="fixed top-0 left-0 right-0 z-40 flex items-center justify-between px-[max(1.5rem,env(safe-area-inset-left))] pr-[max(1.5rem,env(safe-area-inset-right))] sm:px-10 pt-[max(1.25rem,env(safe-area-inset-top))] sm:pt-7 pointer-events-none">
         <div className="flex items-center gap-3">
           <span
             className="w-2 h-2 rounded-full transition-colors duration-700"
@@ -449,7 +449,7 @@ export function SceneGallery({ initialSceneId = 'moss', onEnterScene }: SceneGal
       </header>
 
       {/* Wispy atmospheric intro note — floats subtly below title, reacts to pointer & scene palette */}
-      <div className="fixed top-[56px] sm:top-[64px] left-0 right-0 z-30 flex justify-center px-6 sm:px-10 pointer-events-none">
+      <div className="lc-gallery-wisp-wrap fixed top-[max(56px,calc(env(safe-area-inset-top,0px)+44px))] sm:top-[64px] left-0 right-0 z-30 flex justify-center px-6 sm:px-10 pointer-events-none">
         <p
           ref={noteRef}
           data-gallery-nav="true"
@@ -622,7 +622,7 @@ export function SceneGallery({ initialSceneId = 'moss', onEnterScene }: SceneGal
       </button>
 
       {/* Unboxed horizon scrub rail & whisper-quiet interaction hint */}
-      <footer className="fixed bottom-6 sm:bottom-8 left-0 right-0 z-40 flex flex-col items-center gap-3.5 px-6 pointer-events-none">
+      <footer className="fixed bottom-[max(1.25rem,env(safe-area-inset-bottom))] sm:bottom-[max(1.75rem,env(safe-area-inset-bottom))] left-0 right-0 z-40 flex flex-col items-center gap-2.5 sm:gap-3.5 px-6 pointer-events-none">
         <nav
           aria-label="Scene index"
           className="flex items-center gap-1.5 sm:gap-2 pointer-events-auto"
@@ -673,7 +673,7 @@ export function SceneGallery({ initialSceneId = 'moss', onEnterScene }: SceneGal
         rel="noopener noreferrer"
         aria-label="View source on GitHub"
         title="View source on GitHub"
-        className="fixed right-5 sm:right-10 bottom-5 sm:bottom-8 z-40 inline-flex items-center gap-2 py-1.5 px-2 text-xs font-medium tracking-[0.04em] text-white/50 hover:text-white/95 transition-colors no-underline"
+        className="fixed right-[max(1.25rem,env(safe-area-inset-right))] sm:right-10 bottom-[max(1.1rem,env(safe-area-inset-bottom))] sm:bottom-[max(1.75rem,env(safe-area-inset-bottom))] z-40 inline-flex items-center gap-2 py-1.5 px-2 text-xs font-medium tracking-[0.04em] text-white/50 hover:text-white/95 transition-colors no-underline"
       >
         <svg viewBox="0 0 16 16" className="w-[15px] h-[15px] fill-current shrink-0" aria-hidden="true">
           <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z" />

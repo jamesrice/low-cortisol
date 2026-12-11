@@ -158,6 +158,9 @@ export function createBonfireState(options = {}) {
 
     // Thermodynamics
     stokeInput: 0, // raw instantaneous breath / spacebar / hold input (0..1)
+    prevStokeInput: 0,
+    stokeSurgeCooldown: 0,
+    tendingEnergy: 0, // living hearth memory built slowly over minutes of tending (0..1)
     oxygen: 0, // smoothed oxygen surge in coal bed (0..1)
     coalHeat: 0.68, // radiant ember bed temperature (0.3..1.45)
     flameHeight: 1.0, // live dynamic height multiplier (0.55..1.65)
@@ -213,6 +216,7 @@ export function triggerLogSettle(state, originX = 0, originZ = 0) {
   state.logSettlePulse = 1.0;
   state.oxygen = clamp(state.oxygen + 0.32, 0, 1);
   state.coalHeat = clamp(state.coalHeat + 0.22, 0.3, 1.45);
+  state.tendingEnergy = clamp((state.tendingEnergy || 0) + 0.14, 0, 1);
   state.nextSettleCooldown = 12 + rng() * 14;
 
   const events = [
@@ -250,21 +254,34 @@ export function stepBonfireState(state, rawDt, inputs = {}) {
 
   const settingDef = BONFIRE_SETTINGS[state.setting] || BONFIRE_SETTINGS.forest;
 
-  // 1. Breath / Hold-to-Stoke oxygen thermodynamics
+  // 1. Breath / Hold-to-Stoke oxygen thermodynamics + Living Hearth Memory
   const breathForce = clamp(inputs.stoke ?? 0, 0, 1);
+  const prevStoke = state.stokeInput || 0;
+  state.prevStokeInput = prevStoke;
   state.stokeInput = breathForce;
+  state.stokeSurgeCooldown = Math.max(0, (state.stokeSurgeCooldown || 0) - dt);
+
+  // Tending memory builds gradually as the visitor breathes on or stirs the fire, decaying ultra-slowly
+  const tendingGain =
+    (breathForce > 0.2 ? breathForce * 0.055 : 0) +
+    (state.swirlSpeed > 0.45 ? Math.min(0.025, state.swirlSpeed * 0.012) : 0);
+  state.tendingEnergy = clamp(
+    (state.tendingEnergy || 0) + (tendingGain - 0.0028) * dt,
+    0,
+    1
+  );
 
   // Oxygen surges rapidly when blown, decays gracefully so the embers stay bright for seconds
   const oxyRate = breathForce > state.oxygen ? 5.2 : 1.15;
   state.oxygen = lerp(state.oxygen, breathForce, 1 - Math.exp(-oxyRate * dt));
 
-  // Coal bed has thermal inertia: glows hotter when stoked, breathes gently even at rest
+  // Coal bed has thermal inertia: glows hotter when stoked, enriched subtly by living hearth memory
   const naturalCoalWave =
     0.045 * Math.sin(t * 0.47) +
     0.03 * Math.sin(t * 1.13 + 1.7) +
     0.02 * Math.cos(t * 2.31);
   const targetCoalHeat = clamp(
-    0.42 + state.baseIntensity * 0.52 + state.oxygen * 0.58 + naturalCoalWave,
+    0.42 + state.baseIntensity * 0.52 + state.oxygen * 0.58 + (state.tendingEnergy || 0) * 0.18 + naturalCoalWave,
     0.3,
     1.45
   );
@@ -272,10 +289,20 @@ export function stepBonfireState(state, rawDt, inputs = {}) {
   state.coalHeat = lerp(state.coalHeat, targetCoalHeat, 1 - Math.exp(-coalRate * dt));
 
   // Blue pyrolysis gas flare flashes briefly at the wood base on fresh oxygen surges
+  const freshStokeOnset = breathForce > 0.34 && prevStoke <= 0.34 && state.stokeSurgeCooldown <= 0;
   const oxyRising = Math.max(0, breathForce - state.oxygen * 0.72);
   const naturalBluePulse = Math.max(0, Math.sin(t * 1.91) * Math.sin(t * 3.17) - 0.62) * 0.55;
-  const targetBlue = clamp(oxyRising * 1.8 + state.oxygen * 0.45 + naturalBluePulse, 0, 1);
+  const targetBlue = clamp(
+    oxyRising * 1.8 + state.oxygen * 0.45 + naturalBluePulse + (freshStokeOnset ? 0.65 : 0),
+    0,
+    1
+  );
   state.blueFlare = lerp(state.blueFlare, targetBlue, 1 - Math.exp(-6.5 * dt));
+  if (freshStokeOnset) {
+    state.blueFlare = Math.max(state.blueFlare, 0.92);
+    state.coalHeat = clamp(state.coalHeat + 0.14, 0.3, 1.45);
+    state.stokeSurgeCooldown = 1.35;
+  }
 
   // 2. Aperiodic chaotic draft & micro-flicker (incommensurate frequencies + stochastic gusts)
   state.gustTimer -= dt;
@@ -366,9 +393,24 @@ export function stepBonfireState(state, rawDt, inputs = {}) {
   state.camPitch = lerp(state.camPitch, state.targetPitch, camLerp);
   state.camZoom = lerp(state.camZoom, state.targetZoom, camLerp);
 
-  // 5. Synchronized stochastic wood crackles, resin pops & rare organic log settles
+  // 5. Synchronized stochastic wood crackles, resin pops, pyrolysis surges & rare organic log settles
   const events = [];
-  const heatFactor = clamp(0.45 + state.baseIntensity * 0.7 + state.oxygen * 1.15, 0.4, 2.3);
+  if (freshStokeOnset) {
+    // 4D breath-to-pyrolysis coincidence: ring of rising sparks synced with blue flare & ember draw
+    const baseAng = rng() * Math.PI * 2;
+    for (let k = 0; k < 3; k++) {
+      const a = baseAng + (k * Math.PI * 2) / 3;
+      events.push({
+        type: k === 0 ? 'pyrolysis' : 'tick',
+        intensity: clamp(0.62 + breathForce * 0.36, 0.5, 1.0),
+        x: Math.cos(a) * 0.24,
+        y: 0.22 + rng() * 0.14,
+        z: Math.sin(a) * 0.24,
+        sparkCount: 7 + Math.floor(rng() * 5),
+      });
+    }
+  }
+  const heatFactor = clamp(0.45 + state.baseIntensity * 0.7 + state.oxygen * 1.15 + (state.tendingEnergy || 0) * 0.25, 0.4, 2.45);
 
   state.nextTickCooldown -= dt * heatFactor;
   if (state.nextTickCooldown <= 0) {

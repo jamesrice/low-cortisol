@@ -26,6 +26,12 @@ export function ScenePicker({ activeScene, onSelectScene, align = 'left' }: Scen
 
   useEffect(() => {
     if (!open) return;
+    const activeIdx = LOW_CORTISOL_SCENES.findIndex((s) => s.id === activeScene);
+    if (activeIdx >= 0) {
+      window.requestAnimationFrame(() => {
+        optionRefs.current[activeIdx]?.scrollIntoView({ block: 'nearest' });
+      });
+    }
     const onPointerDown = (e: PointerEvent) => {
       if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
         setOpen(false);
@@ -58,7 +64,7 @@ export function ScenePicker({ activeScene, onSelectScene, align = 'left' }: Scen
       window.removeEventListener('pointerdown', onPointerDown);
       window.removeEventListener('keydown', onKeyDown);
     };
-  }, [open]);
+  }, [open, activeScene]);
 
   const toggleOpen = () => {
     setOpen((prev) => {
@@ -81,15 +87,15 @@ export function ScenePicker({ activeScene, onSelectScene, align = 'left' }: Scen
         aria-expanded={open}
         aria-controls="scene-picker-listbox"
         aria-label={`Select scene, current: ${current.name}`}
-        className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+        className={`inline-flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 max-w-[104px] min-[400px]:max-w-[136px] sm:max-w-none cursor-pointer ${
           open
             ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
             : 'text-[var(--text)] hover:bg-white/8'
         }`}
       >
-        <span>{current.name}</span>
+        <span className="truncate">{current.name}</span>
         <ChevronDown
-          className={`w-3.5 h-3.5 text-[var(--muted)] transition-transform duration-150 ${
+          className={`w-3.5 h-3.5 shrink-0 text-[var(--muted)] transition-transform duration-150 ${
             open ? 'rotate-180 text-[var(--accent)]' : ''
           }`}
           aria-hidden="true"
@@ -101,7 +107,7 @@ export function ScenePicker({ activeScene, onSelectScene, align = 'left' }: Scen
           id="scene-picker-listbox"
           role="listbox"
           aria-label="Choose interactive scene"
-          className={`lc-glass absolute top-[calc(100%+8px)] z-30 m-0 p-1.5 list-none rounded-xl w-[244px] flex flex-col gap-0.5 ${
+          className={`lc-glass lc-scene-picker-menu absolute top-[calc(100%+8px)] z-40 m-0 p-1.5 list-none rounded-xl w-[min(248px,calc(100vw-24px))] flex flex-col gap-0.5 ${
             align === 'center' ? 'left-1/2 -translate-x-1/2' : 'left-0'
           }`}
         >
@@ -109,7 +115,7 @@ export function ScenePicker({ activeScene, onSelectScene, align = 'left' }: Scen
             const selected = scene.id === activeScene;
             const highlighted = idx === highlightedIndex;
             return (
-              <li key={scene.id} role="none">
+              <li key={scene.id} role="none" className="shrink-0">
                 <button
                   ref={(el) => {
                     optionRefs.current[idx] = el;

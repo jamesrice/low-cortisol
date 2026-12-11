@@ -186,6 +186,10 @@ export default function App() {
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [stats, setStats] = useState<HudStats>({ stringCount: 1, fps: 60, totalPlucks: 0 });
   const [humIntensity, setHumIntensity] = useState<number>(0);
+  const [hasInteractedArc, setHasInteractedArc] = useState<boolean>(false);
+  const [sceneVeilVisible, setSceneVeilVisible] = useState<boolean>(
+    () => hasExplicitSceneQuery(window.location.search)
+  );
 
   // Live simulation refs accessed directly by the 60fps requestAnimationFrame loop
   const galleryOpenRef = useRef<boolean>(galleryOpen);
@@ -206,6 +210,8 @@ export default function App() {
   const heldAnchorHandRef = useRef<HeldAnchorByHand | null>(null);
   const cursorVisualRef = useRef<ActiveCursorVisual | null>(null);
   const toastTimerRef = useRef<number | null>(null);
+  const veilTimerRef = useRef<number | null>(null);
+  const hasInteractedArcRef = useRef<boolean>(false);
 
   // Persistent Universal Input refs (Databot + Voice + Webcam + Audio survive scene switches)
   const databotClientRef = useRef<DatabotClient | null>(null);
@@ -232,6 +238,35 @@ export default function App() {
       toastTimerRef.current = null;
     }, durationMs);
   }, []);
+
+  const markArcInteracted = useCallback(() => {
+    if (!hasInteractedArcRef.current) {
+      hasInteractedArcRef.current = true;
+      setHasInteractedArc(true);
+    }
+  }, []);
+
+  const revealSceneVeilSoon = useCallback((delayMs = 260) => {
+    if (veilTimerRef.current !== null) {
+      window.clearTimeout(veilTimerRef.current);
+    }
+    veilTimerRef.current = window.setTimeout(() => {
+      setSceneVeilVisible(false);
+      veilTimerRef.current = null;
+    }, delayMs);
+  }, []);
+
+  // Dissolve initial direct-URL veil gently once mounted
+  useEffect(() => {
+    if (sceneVeilVisible && !galleryOpen) {
+      revealSceneVeilSoon(activeScene === 'arc' ? 220 : 520);
+    }
+    return () => {
+      if (veilTimerRef.current !== null) {
+        window.clearTimeout(veilTimerRef.current);
+      }
+    };
+  }, [activeScene, galleryOpen, revealSceneVeilSoon, sceneVeilVisible]);
 
   const syncUniversalInputsToIframe = useCallback((win: Window | null | undefined) => {
     if (!win) return;
@@ -281,6 +316,8 @@ export default function App() {
       }
       setGalleryOpen(false);
       setActiveScene(next);
+      setSceneVeilVisible(true);
+      revealSceneVeilSoon(next === 'arc' ? 180 : 680);
       setOptionsOpen(false);
       setRemoteOptionsOpen(false);
       setWebcamError(null);
@@ -470,6 +507,7 @@ export default function App() {
             }
           }
           if (result.packet.triggers.includes('strum')) {
+            markArcInteracted();
             const sim = simRef.current;
             const w = window.innerWidth;
             sim.strings.forEach((s, i) => {
@@ -539,6 +577,7 @@ export default function App() {
         if (sceneId === 'arc') {
           arcVoiceLevelRef.current = frame.active ? frame.level : 0;
           if (frame.active && frame.puff) {
+            markArcInteracted();
             const sim = simRef.current;
             const w = window.innerWidth;
             sim.strings.forEach((s, i) => {
@@ -834,6 +873,7 @@ export default function App() {
   }, [showToast]);
 
   const handlePulseAll = useCallback(() => {
+    markArcInteracted();
     const sim = simRef.current;
     const w = window.innerWidth;
     if (sim.strings.length === 0) {
@@ -979,6 +1019,7 @@ export default function App() {
         setActivePreset(null);
       } else if (e.key === ' ') {
         e.preventDefault();
+        markArcInteracted();
         const sim = simRef.current;
         sim.strings.forEach((s, i) => {
           const ev = exciteString(sim, s, 0.5, (i % 2 === 0 ? 1 : -1) * 650, 0.7, configRef.current, width);
@@ -1183,9 +1224,12 @@ export default function App() {
 
       // 3. Evaluate swept interactions -> plucks, corona arcs, audio
       const plucks = interactTouchesWithStrings(sim, sweptTouches, cfg, width);
-      if (plucks.length > 0 && audioRef.current) {
-        for (const ev of plucks) {
-          audioRef.current.triggerPluck(ev, cfg.reverb);
+      if (plucks.length > 0) {
+        markArcInteracted();
+        if (audioRef.current) {
+          for (const ev of plucks) {
+            audioRef.current.triggerPluck(ev, cfg.reverb);
+          }
         }
       }
 
@@ -1230,6 +1274,7 @@ export default function App() {
         skeletonStyle: skeletonStyleRef.current,
         cursor: cursorVisualRef.current,
         humIntensity: sim.proximityResonance.intensity,
+        showInitialShimmer: !hasInteractedArcRef.current,
       });
 
       // 7. Throttled HUD telemetry sync (~4Hz)
@@ -1285,6 +1330,7 @@ export default function App() {
     cursorVisualRef.current = { x, y, active: true, mode: modeRef.current };
 
     if (modeRef.current === 'draw' || e.shiftKey) {
+      markArcInteracted();
       // Begin stretching a new electric line
       const previewPalette = resolvePaletteForNewString(simRef.current, paletteRef.current);
       drawGestureRef.current = {
@@ -1299,6 +1345,7 @@ export default function App() {
     // In Strum mode: check if user grabbed an anchor endpoint to reposition/stretch an existing line
     const anchorHit = findNearestAnchor(simRef.current, x, y, 28);
     if (anchorHit) {
+      markArcInteracted();
       anchorDragRef.current = {
         pointerId: e.pointerId,
         stringId: anchorHit.stringId,
@@ -1437,9 +1484,9 @@ export default function App() {
   const universalLeftBar = (
     <aside
       aria-label="Scene navigation, options, and audio output"
-      className="fixed top-4 left-4 z-30 flex flex-col items-start gap-2 max-w-[calc(100vw-136px)] sm:max-w-[calc(100vw-176px)] pointer-events-none"
+      className="fixed lc-hud-top-left z-30 flex flex-col items-start gap-2 max-w-[calc(100vw-116px)] sm:max-w-[calc(100vw-164px)] pointer-events-none"
     >
-      <div className="lc-glass pointer-events-auto flex items-center gap-1 p-1 rounded-xl overflow-visible">
+      <div className="lc-glass pointer-events-auto flex items-center gap-0.5 sm:gap-1 p-1 rounded-xl overflow-visible">
         <button
           type="button"
           onClick={() => handleOpenGallery()}
@@ -1457,7 +1504,7 @@ export default function App() {
           type="button"
           onClick={handleToggleRemoteOptions}
           aria-expanded={remoteOptionsOpen}
-          className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+          className={`inline-flex items-center gap-1.5 px-2 sm:px-2.5 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
             remoteOptionsOpen
               ? 'bg-[var(--accent-soft)] text-[var(--accent)] font-semibold'
               : 'text-[var(--muted)] hover:text-[var(--text)] hover:bg-white/5'
@@ -1492,7 +1539,7 @@ export default function App() {
   const universalRightControls = !galleryOpen && !vcamClean && (
     <aside
       aria-label="Universal input controls"
-      className="fixed top-4 right-4 z-30 flex flex-col items-end gap-2 max-w-[calc(100vw-24px)] pointer-events-none"
+      className="fixed lc-hud-top-right z-30 flex flex-col items-end gap-2 max-w-[calc(100vw-24px)] pointer-events-none"
     >
       <div className="lc-glass pointer-events-auto flex items-center gap-1 p-1 rounded-xl">
         <button
@@ -1501,7 +1548,7 @@ export default function App() {
           aria-expanded={inputsPanelOpen}
           aria-controls="universal-controls-panel"
           title="Universal Input Controls (Databot, Webcam, Voice)"
-          className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap cursor-pointer ${
+          className={`inline-flex items-center gap-1.5 px-2 sm:px-2.5 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap cursor-pointer ${
             inputsPanelOpen
               ? 'bg-[var(--accent-soft)] text-[var(--accent)] font-semibold'
               : activeInputCount > 0
@@ -1647,6 +1694,7 @@ export default function App() {
             handsCount={handsCount}
             audioEnabled={audioEnabled}
             onToggleAudio={handleToggleAudio}
+            hasInteracted={hasInteractedArc}
             toastMessage={toastMessage}
             stats={stats}
           />
@@ -1703,6 +1751,7 @@ export default function App() {
                           : '/rocky/index.html'
             }
             onLoad={() => {
+              revealSceneVeilSoon(180);
               window.setTimeout(
                 () => syncUniversalInputsToIframe(remoteIframeRef.current?.contentWindow),
                 200
@@ -1738,6 +1787,7 @@ export default function App() {
               window.location.search
             )}
             onLoad={() => {
+              revealSceneVeilSoon(220);
               const targetDemo = currentSceneMeta.liveDemoParam ?? 'moss';
               const win = remoteIframeRef.current?.contentWindow;
               if (targetDemo !== initialRemoteDemoRef.current) {
@@ -1754,6 +1804,27 @@ export default function App() {
           {!vcamClean && universalLeftBar}
         </>
       )}
+
+      {/* Cinematic Dark-Cave Scene Entrance Veil */}
+      {!galleryOpen && !vcamClean && (
+        <div
+          aria-hidden="true"
+          className={`lc-scene-veil ${sceneVeilVisible ? 'opacity-100' : 'opacity-0'}`}
+          style={{ ['--veil-glow' as string]: currentSceneMeta.gallery.atmosphereGlow }}
+        />
+      )}
+
+      {/* Subtle Stillness Breath during Databot 2s BLE Handshake */}
+      {!galleryOpen &&
+        !vcamClean &&
+        (databotClientState.status === 'connecting' ||
+          databotClientState.status === 'reconfiguring') && (
+          <div
+            aria-hidden="true"
+            className="lc-db-settle-veil"
+            style={{ ['--veil-glow' as string]: currentSceneMeta.gallery.atmosphereGlow }}
+          />
+        )}
 
       {universalRightControls}
     </main>

@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   applyPreset,
+  capturePlasmaAfterimage,
+  computeHarmonicLock,
   computeProximityResonance,
   computeStringFrequency,
   createElectricString,
@@ -300,4 +302,48 @@ test('flicking multiple strings in Duo preset reliably crosses high-proximity re
 
   assert.ok(peakHum > 0.35, `expected Duo multi-string flick peakHum > 0.35, got ${peakHum}`);
   assert.ok(peakPair > 0.2, `expected Duo active pair intensity > 0.2, got ${peakPair}`);
+});
+
+test('computeHarmonicLock detects 1:1 unison, 3:2 fifth, and 2:1 octave length ratios and rejects off-ratios', () => {
+  const unison = computeHarmonicLock(400, 405);
+  assert.equal(unison.locked, true);
+  assert.equal(unison.ratioName, 'unison');
+  assert.ok(unison.strength > 0.7);
+
+  const fifth = computeHarmonicLock(300, 450);
+  assert.equal(fifth.locked, true);
+  assert.equal(fifth.ratioName, 'fifth');
+  assert.ok(fifth.strength > 0.9);
+
+  const octave = computeHarmonicLock(240, 480);
+  assert.equal(octave.locked, true);
+  assert.equal(octave.ratioName, 'octave');
+  assert.ok(octave.strength > 0.9);
+
+  const offRatio = computeHarmonicLock(300, 385);
+  assert.equal(offRatio.locked, false);
+  assert.equal(offRatio.strength, 0);
+});
+
+test('plasma afterimages capture deformed strings on strong plucks and decay cleanly', () => {
+  const state = createSimulationState();
+  const str = createElectricString(state, { x: 200, y: 350 }, { x: 800, y: 350 }, 'cyan');
+  assert.ok(str);
+  assert.equal(state.afterimages.length, 0);
+
+  capturePlasmaAfterimage(state, str, 0.9);
+  assert.equal(state.afterimages.length, 1);
+
+  // Strong pluck schedules a delayed peak-deflection afterimage
+  exciteString(state, str, 0.5, 900, 0.85, DEFAULT_SIM_CONFIG, 1440);
+  for (let f = 0; f < 6; f++) {
+    stepSimulation(state, 1 / 60, DEFAULT_SIM_CONFIG, 1440);
+  }
+  assert.ok(state.afterimages.length >= 2, `expected peak afterimage to be captured, got ${state.afterimages.length}`);
+
+  // After 3 seconds, all afterimages fade away completely
+  for (let f = 0; f < 180; f++) {
+    stepSimulation(state, 1 / 60, DEFAULT_SIM_CONFIG, 1440);
+  }
+  assert.equal(state.afterimages.length, 0, 'expected plasma afterimages to expire cleanly');
 });

@@ -91,6 +91,115 @@ const eyeFillLight = new THREE.PointLight(0xffdfb8, 0.72, 8);
 eyeFillLight.position.set(0.3, 0.7, 2.8);
 scene.add(eyeFillLight);
 
+// Low campfire-warm bounce light that rises gently from below as he shifts from wary -> nurturing
+const warmBounceLight = new THREE.PointLight(0xffad5c, 0.0, 9.5);
+warmBounceLight.position.set(0.15, -1.45, 2.35);
+scene.add(warmBounceLight);
+
+// --- 4D Frosty Breath Vapor Pool (synced with chest exhale & nurturing sighs) ---
+const vaporCanvas = document.createElement('canvas');
+vaporCanvas.width = 96;
+vaporCanvas.height = 96;
+const vCtx = vaporCanvas.getContext('2d');
+const vGrad = vCtx.createRadialGradient(48, 48, 4, 48, 48, 46);
+vGrad.addColorStop(0, 'rgba(232, 244, 255, 0.55)');
+vGrad.addColorStop(0.42, 'rgba(210, 230, 250, 0.24)');
+vGrad.addColorStop(1, 'rgba(200, 224, 248, 0)');
+vCtx.fillStyle = vGrad;
+vCtx.fillRect(0, 0, 96, 96);
+const vaporTex = new THREE.CanvasTexture(vaporCanvas);
+
+const VAPOR_POOL_SIZE = 20;
+const vaporPuffs = [];
+for (let i = 0; i < VAPOR_POOL_SIZE; i++) {
+  const mat = new THREE.SpriteMaterial({
+    map: vaporTex,
+    transparent: true,
+    opacity: 0,
+    depthWrite: false,
+    color: new THREE.Color(0xdceeff),
+  });
+  const sprite = new THREE.Sprite(mat);
+  sprite.visible = false;
+  scene.add(sprite);
+  vaporPuffs.push({
+    sprite,
+    mat,
+    age: 0,
+    maxAge: 1,
+    vx: 0,
+    vy: 0,
+    vz: 0,
+    startScale: 0.14,
+    endScale: 0.58,
+    peakOpacity: 0.24,
+  });
+}
+let vaporCursor = 0;
+let vaporSpawnTimer = 0;
+const noseWorldPos = new THREE.Vector3();
+
+function spawnBreathVapor(origin, count = 1, strength = 1.0) {
+  for (let i = 0; i < count; i++) {
+    const puff = vaporPuffs[vaporCursor % VAPOR_POOL_SIZE];
+    vaporCursor += 1;
+    const nostrilSide = i % 2 === 0 ? -1 : 1;
+    puff.age = 0;
+    puff.maxAge = 1.15 + Math.random() * 0.75 + strength * 0.35;
+    puff.startScale = 0.13 + Math.random() * 0.05;
+    puff.endScale = 0.46 + Math.random() * 0.22 + strength * 0.14;
+    puff.peakOpacity = Math.min(0.32, (0.14 + strength * 0.11) * (0.82 + Math.random() * 0.32));
+    puff.vx = nostrilSide * (0.06 + Math.random() * 0.09) + (Math.random() - 0.5) * 0.05;
+    puff.vy = 0.04 + Math.random() * 0.09;
+    puff.vz = 0.22 + Math.random() * 0.14 + strength * 0.14;
+    puff.sprite.position.set(
+      origin.x + nostrilSide * 0.055 + (Math.random() - 0.5) * 0.03,
+      origin.y - 0.055 + (Math.random() - 0.5) * 0.02,
+      origin.z + 0.08
+    );
+    puff.sprite.scale.setScalar(puff.startScale);
+    puff.mat.opacity = 0;
+    puff.sprite.visible = true;
+  }
+}
+
+// --- What's Left Unsaid: Quiet Mountain Firefly (arrives unannounced after sustained calm) ---
+const ffCanvas = document.createElement('canvas');
+ffCanvas.width = 64;
+ffCanvas.height = 64;
+const fCtx = ffCanvas.getContext('2d');
+const fGrad = fCtx.createRadialGradient(32, 32, 1, 32, 32, 30);
+fGrad.addColorStop(0, 'rgba(255, 254, 232, 1.0)');
+fGrad.addColorStop(0.22, 'rgba(255, 224, 128, 0.85)');
+fGrad.addColorStop(0.55, 'rgba(255, 190, 82, 0.24)');
+fGrad.addColorStop(1, 'rgba(255, 175, 64, 0)');
+fCtx.fillStyle = fGrad;
+fCtx.fillRect(0, 0, 64, 64);
+const fireflyTex = new THREE.CanvasTexture(ffCanvas);
+
+const fireflyMat = new THREE.SpriteMaterial({
+  map: fireflyTex,
+  transparent: true,
+  opacity: 0,
+  depthWrite: false,
+  blending: THREE.AdditiveBlending,
+});
+const fireflySprite = new THREE.Sprite(fireflyMat);
+fireflySprite.visible = false;
+fireflySprite.scale.setScalar(0.16);
+fireflySprite.position.set(2.8, 1.5, -0.6);
+scene.add(fireflySprite);
+
+const fireflyLight = new THREE.PointLight(0xffd67a, 0, 3.4);
+fireflyLight.position.copy(fireflySprite.position);
+scene.add(fireflyLight);
+
+let calmHoldSeconds = 0;
+let fireflyPresence = 0; // 0 = away, 1 = hovering gently near his brow
+let fireflyStartledTimer = 0;
+const fireflyPos = new THREE.Vector3(2.8, 1.5, -0.6);
+const fireflyTarget = new THREE.Vector3();
+
 // --- Drifting Alpine Snow / Golden Forest Dust Motes ---
 const MOTE_COUNT = 160;
 const moteGeo = new THREE.BufferGeometry();
@@ -484,6 +593,12 @@ const yetiRimCol = new THREE.Color(0x7cc8ff);
 const bigfootRimCol = new THREE.Color(0xffbd6b);
 const yetiMoteCol = new THREE.Color(0xdcf0ff);
 const bigfootMoteCol = new THREE.Color(0xffdfa8);
+const waryKeyCol = new THREE.Color(0xe6f0ff);
+const warmKeyCol = new THREE.Color(0xffe7c7);
+const yetiVaporCol = new THREE.Color(0xdceeff);
+const bigfootVaporCol = new THREE.Color(0xf2e4d4);
+const tmpKeyLightDir = new THREE.Vector3();
+let smoothMoodWarmth = 0;
 const handRayNDC = new THREE.Vector2();
 
 const PHASE_LABELS = {
@@ -561,6 +676,7 @@ function animate(now) {
   }
 
   const events = mood.update(dt);
+  yeti.noseGroup.getWorldPosition(noseWorldPos);
   for (const ev of events) {
     if (ev === 'seek-ummm') {
       audio.playAttentionUmmm();
@@ -568,22 +684,43 @@ function animate(now) {
     } else if (ev === 'growl-howl') {
       audio.playGrowlHowl();
       burstSnowMotes(new THREE.Vector3(0, 0.22, 0.85), 1.85);
+      spawnBreathVapor(noseWorldPos, 5, 1.35);
+      fireflyStartledTimer = Math.max(fireflyStartledTimer, 8.0);
       showPhrase('*GRRR-AWOOOOO!* He misses your attention!', 3.6);
     } else if (ev === 'nurturing-sigh') {
       audio.playNurturingSigh();
+      spawnBreathVapor(noseWorldPos, 4, 1.15);
       if (mood.state.pettingIntensity > 0.1) {
         showPhrase('Deep, warm chest purr…', 2.8);
       }
     }
   }
 
-  // Smooth coat transition (Alpine Yeti <-> Pacific Bigfoot)
+  // Smooth coat transition (Alpine Yeti <-> Pacific Bigfoot) + Mood-Driven Cinema Lighting
   currentCoatMix += (targetCoatMix - currentCoatMix) * Math.min(1, dt * 5.0);
   yeti.setCoatMix(currentCoatMix);
   scene.background.lerpColors(yetiBg, bigfootBg, currentCoatMix);
   scene.fog.color.copy(scene.background);
   rimLight.color.lerpColors(yetiRimCol, bigfootRimCol, currentCoatMix);
   moteMat.color.lerpColors(yetiMoteCol, bigfootMoteCol, currentCoatMix);
+
+  const targetMoodWarmth = Math.max(0, Math.min(1, (mood.state.calm - 0.34) / 0.56));
+  smoothMoodWarmth += (targetMoodWarmth - smoothMoodWarmth) * Math.min(1, dt * 1.8);
+  // Wary: sharper dramatic side moonlight key -> Nurturing: softer warm key + rising campfire bounce below
+  keyLight.position.set(
+    3.55 - smoothMoodWarmth * 1.35,
+    3.85 - smoothMoodWarmth * 0.55,
+    3.15 + smoothMoodWarmth * 1.45
+  );
+  keyLight.color.lerpColors(waryKeyCol, warmKeyCol, smoothMoodWarmth * 0.85 + currentCoatMix * 0.15);
+  keyLight.intensity = 2.05 + smoothMoodWarmth * 0.28;
+  rimLight.intensity = 1.68 - smoothMoodWarmth * 0.26;
+  warmBounceLight.intensity = smoothMoodWarmth * (1.28 + 0.14 * Math.sin(clockTime * 1.9));
+  eyeFillLight.intensity = 0.68 + smoothMoodWarmth * 0.22;
+  if (yeti.furUniforms && yeti.furUniforms.uLightDir) {
+    tmpKeyLightDir.copy(keyLight.position).normalize();
+    yeti.furUniforms.uLightDir.value.copy(tmpKeyLightDir);
+  }
 
   // Camera orbit smoothing
   camAzimuth += (targetAzimuth - camAzimuth) * Math.min(1, dt * 7);
@@ -681,6 +818,78 @@ function animate(now) {
   // Update continuous nurturing chest purr audio
   audio.updateContinuous(mood.state.calm, mood.state.pettingIntensity, mood.state.scritchBliss, breathPhase);
 
+  // 4D Frosty Breath Vapor: sync softly with chest exhale phase (-cos(breathPhase) > 0)
+  yeti.noseGroup.getWorldPosition(noseWorldPos);
+  const exhaleRate = -Math.cos(breathPhase);
+  vaporSpawnTimer -= dt;
+  if (exhaleRate > 0.42 && vaporSpawnTimer <= 0) {
+    const breathStrength = 0.45 + exhaleRate * 0.45 + mood.state.calm * 0.28;
+    spawnBreathVapor(noseWorldPos, 1, breathStrength);
+    vaporSpawnTimer = 0.24;
+  }
+  for (const puff of vaporPuffs) {
+    if (!puff.sprite.visible) continue;
+    puff.age += dt;
+    if (puff.age >= puff.maxAge) {
+      puff.sprite.visible = false;
+      continue;
+    }
+    const u = puff.age / puff.maxAge;
+    const fade = Math.sin(Math.pow(u, 0.72) * Math.PI);
+    puff.sprite.position.x += puff.vx * dt;
+    puff.sprite.position.y += puff.vy * dt;
+    puff.sprite.position.z += puff.vz * dt;
+    puff.vx *= Math.exp(-dt * 1.4);
+    puff.vz *= Math.exp(-dt * 1.6);
+    puff.vy += dt * 0.035;
+    const sc = puff.startScale + (puff.endScale - puff.startScale) * Math.pow(u, 0.78);
+    puff.sprite.scale.setScalar(sc);
+    puff.mat.color.lerpColors(yetiVaporCol, bigfootVaporCol, currentCoatMix * 0.7);
+    puff.mat.opacity = puff.peakOpacity * fade * (1 - currentCoatMix * 0.25);
+  }
+
+  // What's Left Unsaid: single quiet warm-gold mountain firefly visits after sustained calm
+  if (mood.state.boopTimer > 0.1 || mood.state.shakeTimer > 0.2 || mood.state.howlTimer > 0.1) {
+    fireflyStartledTimer = Math.max(fireflyStartledTimer, 7.5);
+  }
+  if (fireflyStartledTimer > 0) {
+    fireflyStartledTimer = Math.max(0, fireflyStartledTimer - dt);
+  }
+  if (mood.state.calm >= 0.72 && fireflyStartledTimer <= 0) {
+    calmHoldSeconds = Math.min(20, calmHoldSeconds + dt);
+  } else {
+    calmHoldSeconds = Math.max(0, calmHoldSeconds - dt * 1.4);
+  }
+  const wantFirefly = calmHoldSeconds >= 5.5 && fireflyStartledTimer <= 0 ? 1 : 0;
+  fireflyPresence += (wantFirefly - fireflyPresence) * Math.min(1, dt * (wantFirefly ? 0.55 : 1.9));
+
+  if (fireflyPresence > 0.01) {
+    fireflySprite.visible = true;
+    const hoverX = 0.66 + Math.sin(clockTime * 0.62) * 0.24 + Math.cos(clockTime * 1.37) * 0.08;
+    const hoverY = 0.54 + Math.sin(clockTime * 0.94 + 0.8) * 0.16;
+    const hoverZ = 1.18 + Math.cos(clockTime * 0.52) * 0.22;
+    const awayX = 2.9;
+    const awayY = 1.65;
+    const awayZ = -0.6;
+    const p = fireflyPresence * fireflyPresence * (3 - 2 * fireflyPresence);
+    fireflyTarget.set(
+      awayX + (hoverX - awayX) * p,
+      awayY + (hoverY - awayY) * p,
+      awayZ + (hoverZ - awayZ) * p
+    );
+    fireflyPos.lerp(fireflyTarget, Math.min(1, dt * 2.8));
+    fireflySprite.position.copy(fireflyPos);
+    fireflyLight.position.copy(fireflyPos);
+
+    const pulse = 0.58 + 0.42 * Math.pow(0.5 + 0.5 * Math.sin(clockTime * 2.4), 1.6);
+    fireflyMat.opacity = fireflyPresence * pulse * 0.94;
+    fireflySprite.scale.setScalar(0.11 + pulse * 0.08);
+    fireflyLight.intensity = fireflyPresence * pulse * 0.52;
+  } else {
+    fireflySprite.visible = false;
+    fireflyLight.intensity = 0;
+  }
+
   // Update drifting alpine snow / forest motes
   for (let i = 0; i < MOTE_COUNT; i++) {
     const i3 = i * 3;
@@ -725,5 +934,6 @@ window.__yetiScene = {
     calm: Number(mood.state.calm.toFixed(2)),
     affection: Number(mood.state.affection.toFixed(2)),
     coat: targetCoatMix < 0.5 ? 'yeti' : 'bigfoot',
+    fireflyPresence: Number(fireflyPresence.toFixed(2)),
   }),
 };

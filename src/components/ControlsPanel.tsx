@@ -105,7 +105,7 @@ export function ControlsPanel({
       id="universal-controls-panel"
       data-testid="universal-controls-panel"
       aria-label="Universal input controls"
-      className="lc-glass pointer-events-auto w-[min(352px,calc(100vw-24px))] rounded-xl flex flex-col text-xs max-h-[calc(100vh-84px)] overflow-hidden"
+      className="lc-glass lc-drawer-max-h pointer-events-auto w-[min(352px,calc(100vw-24px))] rounded-xl flex flex-col text-xs overflow-hidden"
       style={{ ['--db-accent' as string]: accent }}
     >
       {/* Input Modality Tab Strip */}
@@ -149,7 +149,7 @@ export function ControlsPanel({
       </div>
 
       {/* Tab Body */}
-      <div className="p-3.5 overflow-y-auto flex-1 min-h-0 flex flex-col gap-3">
+      <div className="p-3.5 overflow-y-auto overscroll-contain touch-pan-y flex-1 min-h-0 flex flex-col gap-3">
         {activeTab === 'databot' ? (
           <DatabotPanel {...databotProps} embedded />
         ) : activeTab === 'webcam' ? (

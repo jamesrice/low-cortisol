@@ -600,11 +600,20 @@ function tick(nowMs) {
   );
   camera.lookAt(camLookTarget);
 
-  // Update dancing firelight rig
-  flameLight.position.set(state.lightOffsetX, state.lightOffsetY, state.lightOffsetZ);
-  flameLight.intensity = (5.8 + state.baseIntensity * 2.8 + state.oxygen * 3.8) * state.flicker;
-  coalLight.intensity = (3.4 + state.coalHeat * 2.4 + state.oxygen * 3.2) * (0.9 + state.flicker * 0.12);
-  warmRimLight.intensity = (1.6 + state.flameHeight * 0.9 + state.oxygen * 1.4) * state.flicker;
+  // Update dancing firelight rig with cinema offset:
+  // Separate primary flameLight slightly outward/lower along a slow organic Lissajous orbit
+  // so surrounding rocks & split logs catch grazing dramatic firelight shadows without washing out inner wood.
+  const tLight = state.time;
+  const tending = state.tendingEnergy || 0;
+  flameLight.position.set(
+    state.lightOffsetX + Math.sin(tLight * 0.68) * 0.26,
+    clamp(state.lightOffsetY - 0.07, 0.42, 1.08),
+    state.lightOffsetZ + 0.22 + Math.cos(tLight * 0.53) * 0.16
+  );
+  flameLight.intensity = (5.8 + state.baseIntensity * 2.8 + state.oxygen * 3.8 + tending * 0.85) * state.flicker;
+  // Living hearth memory deepens arterial coal warmth
+  coalLight.intensity = (3.4 + state.coalHeat * 2.4 + state.oxygen * 3.2 + tending * 1.15) * (0.9 + state.flicker * 0.12);
+  warmRimLight.intensity = (1.6 + state.flameHeight * 0.9 + state.oxygen * 1.4 + tending * 0.45) * state.flicker;
 
   // Step all visual subsystems & continuous audio beds
   worlds.update(state);

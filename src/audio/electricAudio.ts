@@ -325,16 +325,23 @@ export function createElectricAudio(): ElectricAudioController {
       const humIntensity = resonance ? Math.max(0, Math.min(1, resonance.intensity)) : 0;
       if (humIntensity > 0.004 && resonance) {
         const base = Math.max(60, Math.min(240, resonance.baseFreqHz));
+        const lock = Math.max(0, Math.min(1, resonance.harmonicLockIntensity ?? 0));
+        // Blend smoothly from brooding minor-second beating into a crystalline pure fifth + octave chord on harmonic lock
         const dissonantFreq = base * resonance.dissonanceRatio + resonance.beatHz * 0.18;
-        const tritoneFreq = base * 1.41421356;
+        const consonantFifthFreq = base * 1.5;
+        const oscBFreq = dissonantFreq + (consonantFifthFreq - dissonantFreq) * lock;
 
-        // Faint, atmospheric presence (max ~0.048 gain) that adds depth without harshness
-        const targetHumGain = 0.0001 + Math.pow(humIntensity, 0.85) * 0.048;
+        const tritoneFreq = base * 1.41421356;
+        const octaveFreq = base * 2.0;
+        const oscCFreq = tritoneFreq + (octaveFreq - tritoneFreq) * lock;
+
+        // Faint, atmospheric presence (max ~0.048 gain) that blooms gently on consonant harmonic lock
+        const targetHumGain = 0.0001 + Math.pow(humIntensity, 0.85) * (0.048 + lock * 0.016);
         humGain.gain.setTargetAtTime(targetHumGain, now, 0.12);
         humOscA.frequency.setTargetAtTime(base, now, 0.16);
-        humOscB.frequency.setTargetAtTime(dissonantFreq, now, 0.16);
-        humOscTritone.frequency.setTargetAtTime(tritoneFreq, now, 0.18);
-        humFilter.frequency.setTargetAtTime(240 + humIntensity * 340, now, 0.16);
+        humOscB.frequency.setTargetAtTime(oscBFreq, now, 0.14);
+        humOscTritone.frequency.setTargetAtTime(oscCFreq, now, 0.14);
+        humFilter.frequency.setTargetAtTime(240 + humIntensity * 340 + lock * 420, now, 0.16);
         humPanner.pan.setTargetAtTime(Math.max(-0.85, Math.min(0.85, resonance.pan)), now, 0.18);
       } else {
         humGain.gain.setTargetAtTime(0.0001, now, 0.24);

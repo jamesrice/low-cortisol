@@ -127,3 +127,19 @@ test('simulation stays finite and emits natural ticks and pops over time', () =>
   assert.ok(ticks > 20, `expected frequent micro-ticks, got ${ticks}`);
   assert.ok(pops >= 3, `expected resin pops, got ${pops}`);
 });
+
+test('fresh breath onset triggers 4D pyrolysis flare and builds living hearth tendingEnergy', () => {
+  const state = createBonfireState({ rng: createPrng(314) });
+  assert.equal(state.tendingEnergy, 0);
+
+  // One idle frame, then fresh stoke onset
+  stepBonfireState(state, 1 / 60, { stoke: 0 });
+  const { events } = stepBonfireState(state, 1 / 60, { stoke: 0.82 });
+  const hasPyrolysis = events.some((ev: { type: string }) => ev.type === 'pyrolysis');
+  assert.ok(hasPyrolysis, 'expected synchronized pyrolysis event on fresh stoke onset');
+  assert.ok(state.blueFlare >= 0.9, `expected blue pyrolysis spike, got ${state.blueFlare}`);
+
+  // Tending memory grows when settling logs or stoking steadily
+  triggerLogSettle(state, 0, 0);
+  assert.ok(state.tendingEnergy >= 0.14, `expected tendingEnergy to grow, got ${state.tendingEnergy}`);
+});

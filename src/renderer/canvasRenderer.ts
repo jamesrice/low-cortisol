@@ -51,6 +51,8 @@ export interface RenderOptions {
   skeletonStyle: SkeletonStyle;
   cursor: ActiveCursorVisual | null;
   humIntensity?: number;
+  /** Subtle diegetic shimmer gliding along the initial unplucked string; vanishes forever on first interaction */
+  showInitialShimmer?: boolean;
 }
 
 export const HIGH_PROXIMITY_HUM_THRESHOLD = 0.22;
@@ -761,6 +763,109 @@ function drawPointerReticle(
 }
 
 /**
+ * Render fading plasma phosphor afterimages captured when a bowstring snaps or a string is plucked strongly.
+ * Gives each motion a graceful lingering visual memory without visual clutter.
+ */
+function drawPlasmaAfterimages(ctx: CanvasRenderingContext2D, state: SimulationState): void {
+  if (state.afterimages.length === 0) return;
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+
+  for (const ghost of state.afterimages) {
+    const t = Math.max(0, Math.min(1, ghost.life / Math.max(0.01, ghost.maxLife)));
+    const fade = Math.pow(t, 1.75) * ghost.intensity;
+    if (fade <= 0.008) continue;
+
+    const pal = ELECTRIC_PALETTES[ghost.palette];
+    const xs = ghost.px;
+    const ys = ghost.py;
+    if (xs.length < 3) continue;
+
+    const traceGhost = () => {
+      ctx.beginPath();
+      ctx.moveTo(xs[0], ys[0]);
+      for (let i = 1; i < xs.length - 1; i++) {
+        const mx = (xs[i] + xs[i + 1]) * 0.5;
+        const my = (ys[i] + ys[i + 1]) * 0.5;
+        ctx.quadraticCurveTo(xs[i], ys[i], mx, my);
+      }
+      ctx.lineTo(xs[xs.length - 1], ys[ys.length - 1]);
+    };
+
+    // Soft phosphor halo
+    ctx.strokeStyle = hexWithAlpha(pal.glow, fade * 0.16);
+    ctx.lineWidth = 8.5 * (0.45 + 0.55 * t);
+    traceGhost();
+    ctx.stroke();
+
+    // Fine ghostly plasma core
+    ctx.strokeStyle = hexWithAlpha(pal.inner, fade * 0.34);
+    ctx.lineWidth = 1.6 * (0.5 + 0.5 * t);
+    traceGhost();
+    ctx.stroke();
+  }
+
+  ctx.restore();
+}
+
+/**
+ * Diegetic first-touch invitation: a serene luminous bead gliding back and forth along the
+ * initial unplucked string, showing it is alive and ready to be touched without any persistent text.
+ */
+function drawInitialInvitationShimmer(
+  ctx: CanvasRenderingContext2D,
+  str: ElectricString,
+  time: number
+): void {
+  const N = str.nodeCount;
+  if (N < 4) return;
+  const pal = ELECTRIC_PALETTES[str.palette];
+  // Slow serene harmonic travel along [0.16 .. 0.84] (~4.6s period)
+  const travel = 0.5 + 0.34 * Math.sin(time * 1.35);
+  const breath = 0.65 + 0.35 * Math.sin(time * 2.7);
+  const fIdx = travel * (N - 1);
+  const i0 = Math.max(0, Math.min(N - 2, Math.floor(fIdx)));
+  const frac = fIdx - i0;
+  const x = str.px[i0] + (str.px[i0 + 1] - str.px[i0]) * frac;
+  const y = str.py[i0] + (str.py[i0 + 1] - str.py[i0]) * frac;
+
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+
+  // Soft outer aura inviting touch
+  const r = 20 + breath * 8;
+  const halo = ctx.createRadialGradient(x, y, 0, x, y, r);
+  halo.addColorStop(0, hexWithAlpha('#ffffff', 0.62 * breath));
+  halo.addColorStop(0.28, hexWithAlpha(pal.inner, 0.36 * breath));
+  halo.addColorStop(0.62, hexWithAlpha(pal.glow, 0.12 * breath));
+  halo.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  ctx.fillStyle = halo;
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Whisper-thin ring expanding gently around the gliding pearl
+  const ringPhase = (time * 0.55) % 1;
+  const ringR = 5 + ringPhase * 18;
+  const ringAlpha = Math.sin(ringPhase * Math.PI) * 0.32;
+  ctx.strokeStyle = hexWithAlpha(pal.core, ringAlpha);
+  ctx.lineWidth = 1.0;
+  ctx.beginPath();
+  ctx.arc(x, y, ringR, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // Crisp pearl center
+  ctx.fillStyle = hexWithAlpha('#ffffff', 0.85 * breath);
+  ctx.beginPath();
+  ctx.arc(x, y, 2.3, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.restore();
+}
+
+/**
  * Render the proximity resonance layer: faint, translucent connection lines and coupling nodes
  * between closely vibrating strings, scaling their opacity smoothly with `humIntensity`, and
  * triggering subtle color-shimmer & constructive-interference flashes at high proximity resonance.
@@ -1083,6 +1188,55 @@ function drawProximityResonanceLayer(
           ctx.stroke();
         }
       }
+
+      // 4. Consonant Harmonic Lock-In: pure white-gold standing wave when lengths hit 1:1, 3:2, or 2:1
+      if (pair.harmonicLock > 0.22) {
+        const lock = Math.min(1, (pair.harmonicLock - 0.22) / 0.78);
+        const lobes = pair.harmonicRatioName === 'octave' ? 4 : pair.harmonicRatioName === 'fifth' ? 3 : 2;
+        const standingSegs = 24;
+        const amp = (4.5 + lock * 6.5) * Math.sin(state.time * 11.5 + bridge.seedOffset);
+
+        // Wide warm white-gold aura
+        ctx.strokeStyle = hexWithAlpha('#ffe18c', Math.min(0.42, lock * 0.36 * bridge.weight));
+        ctx.lineWidth = 5.5 + lock * 3.5;
+        ctx.beginPath();
+        for (let s = 0; s <= standingSegs; s++) {
+          const u = s / standingSegs;
+          const wave = Math.sin(u * Math.PI * lobes) * amp;
+          const sx = bridge.x1 + dx * u + nx * wave;
+          const sy = bridge.y1 + dy * u + ny * wave;
+          if (s === 0) ctx.moveTo(sx, sy);
+          else ctx.lineTo(sx, sy);
+        }
+        ctx.stroke();
+
+        // Crisp crystalline white-gold standing-wave thread
+        ctx.strokeStyle = hexWithAlpha('#fff9e2', Math.min(0.88, lock * 0.78 * bridge.weight));
+        ctx.lineWidth = 1.15 + lock * 0.75;
+        ctx.beginPath();
+        for (let s = 0; s <= standingSegs; s++) {
+          const u = s / standingSegs;
+          const wave = Math.sin(u * Math.PI * lobes) * amp;
+          const sx = bridge.x1 + dx * u + nx * wave;
+          const sy = bridge.y1 + dy * u + ny * wave;
+          if (s === 0) ctx.moveTo(sx, sy);
+          else ctx.lineTo(sx, sy);
+        }
+        ctx.stroke();
+
+        // Delicate diamond glint at the standing-wave midpoint
+        const midX = (bridge.x1 + bridge.x2) * 0.5;
+        const midY = (bridge.y1 + bridge.y2) * 0.5;
+        const glintR = 4.5 + lock * 6.5;
+        ctx.strokeStyle = hexWithAlpha('#fff8dc', Math.min(0.85, lock * 0.75 * bridge.weight));
+        ctx.lineWidth = 1.0;
+        ctx.beginPath();
+        ctx.moveTo(midX - glintR, midY);
+        ctx.lineTo(midX + glintR, midY);
+        ctx.moveTo(midX, midY - glintR);
+        ctx.lineTo(midX, midY + glintR);
+        ctx.stroke();
+      }
     }
   }
 
@@ -1107,6 +1261,7 @@ export function renderElectricScene(
     skeletonStyle,
     cursor,
     humIntensity,
+    showInitialShimmer,
   } = opts;
 
   ctx.save();
@@ -1135,6 +1290,9 @@ export function renderElectricScene(
     if (pair.intensity > prevB) stringResonanceMap.set(pair.stringBId, pair.intensity);
   }
 
+  // Draw fading plasma phosphor afterimages beneath the live strings
+  drawPlasmaAfterimages(ctx, state);
+
   // Draw all active reverberating electric strings
   for (const str of state.strings) {
     const pairIntensity = stringResonanceMap.get(str.id) ?? 0;
@@ -1149,6 +1307,11 @@ export function renderElectricScene(
           )
         : undefined;
     drawElectricString(ctx, str, state.time, config, strShimmer);
+  }
+
+  // Vanishing first-touch diegetic shimmer along the initial unplucked string
+  if (showInitialShimmer && state.strings.length > 0) {
+    drawInitialInvitationShimmer(ctx, state.strings[0], state.time);
   }
 
   // Draw subtle proximity resonance connection lines and coupling nodes scaled by humIntensity

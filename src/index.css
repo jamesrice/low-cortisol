@@ -80,12 +80,14 @@ body,
   margin: 0;
   width: 100%;
   height: 100%;
+  height: 100dvh;
   overflow: hidden;
   background: var(--bg);
   color: var(--text);
   font-family: 'Plus Jakarta Sans', ui-sans-serif, -apple-system, BlinkMacSystemFont, sans-serif;
   overscroll-behavior: none;
   -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
 }
 
 .font-mono-nums {
@@ -110,6 +112,56 @@ body,
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
   box-shadow: 0 10px 32px rgba(0, 0, 0, 0.38);
+}
+
+/* Safe-area-aware HUD anchors for notched iPhones, landscape phones, iPads & desktops */
+.lc-hud-top-left {
+  top: max(12px, env(safe-area-inset-top, 0px));
+  left: max(12px, env(safe-area-inset-left, 0px));
+}
+
+.lc-hud-top-right {
+  top: max(12px, env(safe-area-inset-top, 0px));
+  right: max(12px, env(safe-area-inset-right, 0px));
+}
+
+.lc-hud-bottom {
+  bottom: max(14px, env(safe-area-inset-bottom, 0px));
+}
+
+@media (min-width: 640px) {
+  .lc-hud-top-left {
+    top: max(16px, env(safe-area-inset-top, 0px));
+    left: max(16px, env(safe-area-inset-left, 0px));
+  }
+
+  .lc-hud-top-right {
+    top: max(16px, env(safe-area-inset-top, 0px));
+    right: max(16px, env(safe-area-inset-right, 0px));
+  }
+
+  .lc-hud-bottom {
+    bottom: max(16px, env(safe-area-inset-bottom, 0px));
+  }
+}
+
+/* Scrollable scenario picker & glass drawers for short vertical screens (landscape phones, split-screen, laptops) */
+.lc-scene-picker-menu {
+  max-height: calc(100vh - 88px);
+  max-height: min(560px, calc(100dvh - 84px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)));
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
+}
+
+.lc-drawer-max-h {
+  max-height: calc(100vh - 84px);
+  max-height: calc(100dvh - 78px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
 }
 
 .lc-select {
@@ -152,6 +204,42 @@ body,
 
 .lc-db-pulse {
   animation: lcDbPulse 2.4s ease-in-out infinite;
+}
+
+/* Cinematic dark-cave scene entrance veil (hides iframe/WebGL mount seams) */
+.lc-scene-veil {
+  position: fixed;
+  inset: 0;
+  z-index: 25;
+  pointer-events: none;
+  background:
+    radial-gradient(
+      ellipse 56% 52% at 50% 50%,
+      var(--veil-glow, rgba(116, 186, 68, 0.16)) 0%,
+      rgba(4, 6, 8, 0.96) 72%
+    ),
+    #040608;
+  transition: opacity 760ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Whisper-quiet peripheral breath during Databot 2s BLE handshake */
+@keyframes lcDbSettleBreath {
+  0%, 100% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 0.72;
+  }
+}
+
+.lc-db-settle-veil {
+  position: fixed;
+  inset: 0;
+  z-index: 24;
+  pointer-events: none;
+  box-shadow: inset 0 0 90px 12px var(--veil-glow, rgba(116, 186, 68, 0.22));
+  animation: lcDbSettleBreath 2.2s ease-in-out infinite;
+  transition: opacity 420ms ease;
 }
 
 button:focus-visible,
@@ -523,5 +611,54 @@ a:focus-visible {
 
   .lc-gallery-edge-btn {
     display: none;
+  }
+}
+
+/* Short landscape phones & split-screen heights: keep gallery sculpture, intro note & scrub rail cleanly separated */
+@media (max-height: 540px) {
+  .lc-gallery-stage {
+    padding-top: 26px;
+  }
+
+  .lc-gallery-cluster {
+    width: min(44vw, 310px);
+  }
+
+  .lc-gallery-layer-title {
+    bottom: -10%;
+  }
+
+  .lc-gallery-scene-num {
+    margin-bottom: 2px;
+    font-size: 10px;
+  }
+
+  .lc-gallery-scene-name {
+    font-size: clamp(1.35rem, 5vh, 2.2rem);
+  }
+
+  .lc-gallery-scene-sub {
+    margin-top: 4px;
+    font-size: 0.72rem;
+  }
+
+  .lc-gallery-enter-cue {
+    margin-top: 6px;
+    font-size: 10px;
+  }
+
+  .lc-gallery-wisp-note {
+    font-size: 0.68rem;
+    line-height: 1.4;
+  }
+}
+
+@media (max-height: 430px) {
+  .lc-gallery-wisp-wrap {
+    display: none;
+  }
+
+  .lc-gallery-stage {
+    padding-top: 0;
   }
 }
