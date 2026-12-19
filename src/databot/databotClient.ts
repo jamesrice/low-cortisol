@@ -100,6 +100,14 @@ export class DatabotClient {
   private simOverrides: Partial<Record<DatabotChannelId, number>> = {};
   private simShakeImpulse = 0;
   private simBreathImpulse = 0;
+  private simHopImpulse = 0;
+  private simDuckImpulse = 0;
+  private simSpinImpulse = 0;
+  private simAuroraImpulse = 0;
+  private simUvaImpulse = 0;
+  private simHeatImpulse = 0;
+  private simRgbColor: [number, number, number] | null = null;
+  private simRgbImpulse = 0;
 
   private busy = false;
   private intentionalDisconnect = false;
@@ -434,6 +442,14 @@ export class DatabotClient {
     this.simOverrides = {};
     this.simShakeImpulse = 0;
     this.simBreathImpulse = 0;
+    this.simHopImpulse = 0;
+    this.simDuckImpulse = 0;
+    this.simSpinImpulse = 0;
+    this.simAuroraImpulse = 0;
+    this.simUvaImpulse = 0;
+    this.simHeatImpulse = 0;
+    this.simRgbColor = null;
+    this.simRgbImpulse = 0;
 
     this.updateState({
       mode: 'simulator',
@@ -452,6 +468,13 @@ export class DatabotClient {
 
       this.simShakeImpulse = Math.max(0, this.simShakeImpulse - 0.08);
       this.simBreathImpulse = Math.max(0, this.simBreathImpulse - 0.025);
+      this.simHopImpulse = Math.max(0, this.simHopImpulse - 0.09);
+      this.simDuckImpulse = Math.max(0, this.simDuckImpulse - 0.09);
+      this.simSpinImpulse = Math.max(0, this.simSpinImpulse - 0.07);
+      this.simAuroraImpulse = Math.max(0, this.simAuroraImpulse - 0.009);
+      this.simUvaImpulse = Math.max(0, this.simUvaImpulse - 0.01);
+      this.simHeatImpulse = Math.max(0, this.simHeatImpulse - 0.008);
+      this.simRgbImpulse = Math.max(0, this.simRgbImpulse - 0.008);
 
       const rollDeg = this.simOverrides.roll ?? Math.sin(t * 0.65) * 32;
       const pitchDeg = this.simOverrides.pitch ?? Math.cos(t * 0.52) * 24;
@@ -461,28 +484,49 @@ export class DatabotClient {
       const shakeG =
         this.simOverrides.shake ??
         Math.max(0.02, this.simShakeImpulse + Math.abs(Math.sin(t * 1.9)) * 0.08);
-      const spinDps = this.simOverrides.spin ?? Math.abs(Math.sin(t * 0.85)) * 135;
-      const magnetUt = this.simOverrides.magnet ?? 52 + Math.sin(t * 0.45) * 38;
+      const spinDps =
+        this.simOverrides.spin ??
+        Math.max(0, this.simSpinImpulse * 260 + Math.abs(Math.sin(t * 0.55)) * 65);
+      const magnetUt =
+        this.simOverrides.magnet ??
+        48 + this.simAuroraImpulse * 165 + Math.max(0, Math.sin(t * 0.32) - 0.35) * 85;
       const headingDeg = this.simOverrides.heading ?? ((t * 28) % 360);
       const distanceCm = this.simOverrides.distance ?? 42 + Math.sin(t * 0.72) * 30;
       const soundLvl = this.simOverrides.sound ?? 55 + Math.sin(t * 1.45) * 38 + Math.sin(t * 3.1) * 14;
       const lightLux =
         this.simOverrides.light ??
         Math.max(5, 340 + Math.sin(t * 0.42) * 310 + Math.cos(t * 0.9) * 120);
+      const uvaUw =
+        this.simOverrides.uva ??
+        Math.max(0, this.simUvaImpulse * 540 + Math.max(0, Math.sin(t * 0.25) - 0.72) * 320);
       const co2Ppm =
         this.simOverrides.co2 ??
-        520 + this.simBreathImpulse * 780 + Math.max(0, Math.sin(t * 0.48)) * 340;
+        520 + this.simBreathImpulse * 780 + Math.max(0, Math.sin(t * 0.48)) * 180;
       const humPct =
         this.simOverrides.humidity ??
-        36 + this.simBreathImpulse * 28 + Math.max(0, Math.sin(t * 0.48)) * 12;
+        36 + this.simBreathImpulse * 28 + Math.max(0, Math.sin(t * 0.38)) * 14;
       const vocPpb = this.simOverrides.voc ?? 45 + this.simBreathImpulse * 180 + Math.max(0, Math.sin(t * 0.35)) * 90;
-      const altM = this.simOverrides.altitude ?? 120 + Math.sin(t * 0.55) * 1.4;
-      const tempC = this.simOverrides.temp ?? 23.5 + this.simBreathImpulse * 4.5 + Math.sin(t * 0.25) * 2.2;
+      const pressureDropHpa = this.simOverrides.pressureDrop ?? this.simHopImpulse * 0.24;
+      const pressureRiseHpa = this.simOverrides.pressureRise ?? this.simDuckImpulse * 0.24;
+      const pressureHpa = this.simOverrides.pressure ?? 1013.25 - pressureDropHpa + pressureRiseHpa;
+      const altM = this.simOverrides.altitude ?? 120 + (pressureDropHpa - pressureRiseHpa) * 8.4 + Math.sin(t * 0.55) * 0.6;
+      const tempC = this.simOverrides.temp ?? 23.0 + this.simHeatImpulse * 7.5 + this.simBreathImpulse * 2.5 + Math.sin(t * 0.22) * 0.8;
+
+      // Cycle gentle rainbow RGB swatch in simulator when RGB impulse active
+      const rgbHueDeg = this.simOverrides.rgbHue ?? ((t * 42) % 360);
+      const rgbColor: [number, number, number] = this.simRgbColor ?? [
+        0.5 + 0.5 * Math.cos((rgbHueDeg * Math.PI) / 180),
+        0.5 + 0.5 * Math.cos(((rgbHueDeg - 120) * Math.PI) / 180),
+        0.5 + 0.5 * Math.cos(((rgbHueDeg - 240) * Math.PI) / 180),
+      ];
+      const rgbStrength = this.simRgbImpulse > 0.05 ? Math.min(1, this.simRgbImpulse * 1.15) : 0.72;
 
       const sample: DatabotSample = {
         timestampSec: t,
         raw: {},
         batteryPercent: 94,
+        rgbColor,
+        rgbStrength,
         channels: {
           tilt: tiltDeg,
           roll: rollDeg,
@@ -494,9 +538,14 @@ export class DatabotClient {
           distance: distanceCm,
           sound: Math.max(0, soundLvl),
           light: lightLux,
+          uva: uvaUw,
+          rgbHue: rgbHueDeg,
           co2: co2Ppm,
           humidity: Math.min(100, humPct),
           voc: vocPpb,
+          pressure: pressureHpa,
+          pressureDrop: pressureDropHpa,
+          pressureRise: pressureRiseHpa,
           altitude: altM,
           temp: tempC,
         },
@@ -524,6 +573,37 @@ export class DatabotClient {
   /** Inject a warm virtual exhale puff (spikes CO2, humidity, VOC, temp smoothly) */
   pulseSimulatorBreath(): void {
     this.simBreathImpulse = 1.0;
+  }
+
+  /** Trigger specific physical sensor impulses in Virtual Databot Simulator mode */
+  pulseSimulatorAction(
+    action: 'hop' | 'duck' | 'spin' | 'recoil' | 'aurora' | 'uva' | 'rgb' | 'heat'
+  ): void {
+    if (action === 'hop') {
+      this.simHopImpulse = 1.0;
+    } else if (action === 'duck') {
+      this.simDuckImpulse = 1.0;
+    } else if (action === 'spin') {
+      this.simSpinImpulse = 1.0;
+    } else if (action === 'recoil') {
+      this.simBreathImpulse = 1.2;
+    } else if (action === 'aurora') {
+      this.simAuroraImpulse = 1.0;
+    } else if (action === 'uva') {
+      this.simUvaImpulse = 1.0;
+    } else if (action === 'heat') {
+      this.simHeatImpulse = 1.0;
+    } else if (action === 'rgb') {
+      const swatches: Array<[number, number, number]> = [
+        [1.0, 0.22, 0.34], // Berry Red
+        [0.18, 0.62, 1.0], // Cobalt Blue
+        [0.98, 0.78, 0.14], // Sun Gold
+        [0.76, 0.32, 1.0], // Vivid Violet
+        [0.12, 0.92, 0.72], // Glacier Teal
+      ];
+      this.simRgbColor = swatches[Math.floor(Math.random() * swatches.length)];
+      this.simRgbImpulse = 1.0;
+    }
   }
 
   private stopSimulator(): void {

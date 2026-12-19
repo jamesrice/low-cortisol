@@ -200,20 +200,110 @@ let fireflyStartledTimer = 0;
 const fireflyPos = new THREE.Vector3(2.8, 1.5, -0.6);
 const fireflyTarget = new THREE.Vector3();
 
-// --- Drifting Alpine Snow / Golden Forest Dust Motes ---
-const MOTE_COUNT = 160;
+// --- Aurora Borealis Volumetric Curtain Sky Backdrop (triggered by Databot Magnetometer) ---
+const auroraUniforms = {
+  uTime: { value: 0 },
+  uIntensity: { value: 0 },
+};
+const auroraGeo = new THREE.PlaneGeometry(16, 8.2, 56, 20);
+const auroraMat = new THREE.ShaderMaterial({
+  uniforms: auroraUniforms,
+  transparent: true,
+  depthWrite: false,
+  blending: THREE.AdditiveBlending,
+  side: THREE.DoubleSide,
+  vertexShader: /* glsl */ `
+    varying vec2 vUv;
+    uniform float uTime;
+    void main() {
+      vUv = uv;
+      vec3 p = position;
+      // Gentle curved polar sky ribbon arc behind Cryptid
+      float arc = (uv.x - 0.5) * 3.14159;
+      p.z += cos(arc) * 1.1 - 1.1 + sin(uv.x * 7.5 + uTime * 0.45) * 0.28;
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+    }
+  `,
+  fragmentShader: /* glsl */ `
+    precision highp float;
+    varying vec2 vUv;
+    uniform float uTime;
+    uniform float uIntensity;
+
+    float hash(vec2 p) {
+      return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
+    }
+    float noise(vec2 p) {
+      vec2 i = floor(p);
+      vec2 f = fract(p);
+      vec2 u = f * f * (3.0 - 2.0 * f);
+      return mix(
+        mix(hash(i + vec2(0.0, 0.0)), hash(i + vec2(1.0, 0.0)), u.x),
+        mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x),
+        u.y
+      );
+    }
+
+    void main() {
+      if (uIntensity <= 0.005) discard;
+      vec2 uv = vUv;
+      // Undulating vertical polar light curtains arching brightly across the upper & side sky
+      float n1 = noise(vec2(uv.x * 4.2, uTime * 0.24));
+      float n2 = noise(vec2(uv.x * 8.5 + 3.1, -uTime * 0.30));
+      float wave1 = sin(uv.x * 9.5 + uTime * 0.65 + n1 * 3.6);
+      float wave2 = sin(uv.x * 17.0 - uTime * 0.85 + n2 * 2.8);
+      float rays = pow(max(0.0, 0.55 + 0.32 * wave1 + 0.20 * wave2), 1.65);
+
+      float edgeY = 0.34 + 0.14 * sin(uv.x * 4.6 + uTime * 0.38) + 0.08 * n1;
+      float lowerCut = smoothstep(edgeY - 0.08, edgeY + 0.08, uv.y);
+      float upperFade = 1.0 - smoothstep(edgeY + 0.22, 0.99, uv.y);
+      float horizFade = smoothstep(0.0, 0.08, uv.x) * (1.0 - smoothstep(0.92, 1.0, uv.x));
+
+      float curtain = rays * lowerCut * upperFade * horizFade;
+      // Polar oxygen-emerald -> arctic cyan -> high-altitude solar violet-magenta
+      vec3 colGreen  = vec3(0.10, 1.15, 0.62);
+      vec3 colTeal   = vec3(0.12, 0.95, 1.05);
+      vec3 colViolet = vec3(0.78, 0.26, 1.10);
+      float altMix = smoothstep(edgeY + 0.02, edgeY + 0.44, uv.y);
+      vec3 col = mix(colGreen, colTeal, smoothstep(0.06, 0.45, altMix));
+      col = mix(col, colViolet, smoothstep(0.38, 0.88, altMix));
+
+      // AdditiveBlending already multiplies RGB by alpha; do not pre-multiply twice!
+      float alpha = clamp(curtain * uIntensity * 0.95, 0.0, 0.95);
+      gl_FragColor = vec4(col * 1.15, alpha);
+    }
+  `,
+});
+const auroraMesh = new THREE.Mesh(auroraGeo, auroraMat);
+auroraMesh.position.set(0, 0.95, -5.8);
+auroraMesh.visible = false;
+scene.add(auroraMesh);
+
+const auroraLight = new THREE.PointLight(0x36ffb8, 0, 18);
+auroraLight.position.set(0, 3.4, -1.6);
+scene.add(auroraLight);
+
+// Vivid neon-green UVa blacklight bounce
+const uvPointLight = new THREE.PointLight(0x4dff24, 0, 10);
+uvPointLight.position.set(0, 0.8, 2.5);
+scene.add(uvPointLight);
+
+// --- Drifting Alpine Snow / Golden Forest Dust Motes (expands to 420-flake blizzard with Humidity!) ---
+const MOTE_COUNT = 420;
+const BASE_MOTE_COUNT = 155;
 const moteGeo = new THREE.BufferGeometry();
 const motePos = new Float32Array(MOTE_COUNT * 3);
 const moteVel = new Float32Array(MOTE_COUNT * 3);
 for (let i = 0; i < MOTE_COUNT; i++) {
-  motePos[i * 3] = (Math.random() - 0.5) * 7.5;
-  motePos[i * 3 + 1] = (Math.random() - 0.5) * 5.2;
-  motePos[i * 3 + 2] = (Math.random() - 0.5) * 4.5 - 0.3;
+  motePos[i * 3] = (Math.random() - 0.5) * 7.8;
+  motePos[i * 3 + 1] = (Math.random() - 0.5) * 5.6;
+  motePos[i * 3 + 2] = (Math.random() - 0.5) * 4.8 - 0.3;
   moteVel[i * 3] = (Math.random() - 0.5) * 0.14;
   moteVel[i * 3 + 1] = -0.14 - Math.random() * 0.18;
   moteVel[i * 3 + 2] = (Math.random() - 0.5) * 0.08;
 }
 moteGeo.setAttribute('position', new THREE.BufferAttribute(motePos, 3));
+moteGeo.setDrawRange(0, BASE_MOTE_COUNT);
 
 const moteCanvas = document.createElement('canvas');
 moteCanvas.width = 64;
@@ -524,7 +614,51 @@ canvas.addEventListener(
 );
 
 let databotMod = null;
+let databotRgbColor = null;
+let databotRgbStrength = 0;
 let voiceFrame = null;
+
+// --- Multi-Sensor Action Timers & Smoothed States ---
+let hopTimer = 0;
+let duckTimer = 0;
+let pirouetteTimer = 0;
+let smoothEnvLight = 0.45;
+let smoothSnowfall = 0.2;
+let smoothSweat = 0;
+let smoothAurora = 0;
+let smoothUvGlow = 0;
+let smoothRgbMix = 0;
+const smoothRgbColor = new THREE.Color(1, 1, 1);
+const targetRgbColor = new THREE.Color(1, 1, 1);
+
+function triggerCryptidRecoil(sourceLabel = 'CO₂ / Sound') {
+  mood.triggerRecoil();
+  audio.playRecoilGasp();
+  fireflyStartledTimer = Math.max(fireflyStartledTimer, 6.0);
+  showPhrase(`*Gasp!* Wide-eyed recoil · ${sourceLabel}`, 2.4);
+}
+
+function triggerCryptidHop() {
+  hopTimer = 0.96;
+  duckTimer = 0;
+  audio.playHopBoing();
+  burstSnowMotes(new THREE.Vector3(0, -0.5, 0.35), 1.35);
+  showPhrase('*Boing!* Pressure drop hop!', 2.2);
+}
+
+function triggerCryptidDuck() {
+  duckTimer = 1.4;
+  hopTimer = 0;
+  audio.playDuckCrouch();
+  showPhrase('*Duck!* Pressure rise crouch', 2.2);
+}
+
+function triggerCryptidPirouette() {
+  pirouetteTimer = 1.35;
+  audio.playPirouetteChime();
+  burstSnowMotes(new THREE.Vector3(0, 0.1, 0.3), 1.55);
+  showPhrase('360° Gyro Pirouette!', 2.4);
+}
 
 window.addEventListener('message', (ev) => {
   if (ev.origin !== window.location.origin) return;
@@ -549,19 +683,40 @@ window.addEventListener('message', (ev) => {
     } else if (ev.data.type === 'lc:voice-frame') {
       voiceFrame = ev.data.active ? ev.data : null;
       if (ev.data.active && ev.data.puff) {
-        mood.triggerNoseBoop();
+        triggerCryptidRecoil('Voice');
       }
     } else if (ev.data.type === 'lc:databot-mod') {
       if (!ev.data.active) {
         databotMod = null;
+        databotRgbColor = null;
+        databotRgbStrength = 0;
         return;
       }
       databotMod = ev.data.values && typeof ev.data.values === 'object' ? ev.data.values : {};
-      if (Array.isArray(ev.data.triggers) && ev.data.triggers.includes('boop')) {
-        mood.triggerNoseBoop();
-        audio.playNoseBoopHuff();
-        burstSnowMotes(new THREE.Vector3(0, 0.12, 0.92), 1.35);
-        showPhrase('*Huff!* Playful boop · Databot', 2.4);
+      if (Array.isArray(ev.data.rgbColor) && ev.data.rgbColor.length === 3) {
+        databotRgbColor = ev.data.rgbColor;
+        databotRgbStrength = typeof ev.data.rgbStrength === 'number' ? ev.data.rgbStrength : 0.7;
+      } else {
+        databotRgbColor = null;
+        databotRgbStrength = 0;
+      }
+      if (Array.isArray(ev.data.triggers)) {
+        for (const trig of ev.data.triggers) {
+          if (trig === 'boop') {
+            mood.triggerNoseBoop();
+            audio.playNoseBoopHuff();
+            burstSnowMotes(new THREE.Vector3(0, 0.12, 0.92), 1.35);
+            showPhrase('*Huff!* Playful boop · Databot', 2.4);
+          } else if (trig === 'recoil') {
+            triggerCryptidRecoil('Databot');
+          } else if (trig === 'hop') {
+            triggerCryptidHop();
+          } else if (trig === 'duck') {
+            triggerCryptidDuck();
+          } else if (trig === 'pirouette') {
+            triggerCryptidPirouette();
+          }
+        }
       }
     }
   }
@@ -597,6 +752,14 @@ const waryKeyCol = new THREE.Color(0xe6f0ff);
 const warmKeyCol = new THREE.Color(0xffe7c7);
 const yetiVaporCol = new THREE.Color(0xdceeff);
 const bigfootVaporCol = new THREE.Color(0xf2e4d4);
+const yetiNightBg = new THREE.Color(0x04070d);
+const yetiDayBg = new THREE.Color(0x4b7094);
+const bigfootNightBg = new THREE.Color(0x080503);
+const bigfootDayBg = new THREE.Color(0x4a3822);
+const tmpBgNight = new THREE.Color();
+const tmpBgMid = new THREE.Color();
+const tmpBgDay = new THREE.Color();
+const tmpHeatBg = new THREE.Color(0x52341c);
 const tmpKeyLightDir = new THREE.Vector3();
 let smoothMoodWarmth = 0;
 const handRayNDC = new THREE.Vector2();
@@ -607,6 +770,7 @@ const PHASE_LABELS = {
   seeking: 'Wants attention',
   nurturing: 'Calm & nurturing',
   booped: 'Playful!',
+  recoiling: 'Startled!',
   howling: 'Growl & Howl!',
 };
 
@@ -696,10 +860,55 @@ function animate(now) {
     }
   }
 
-  // Smooth coat transition (Alpine Yeti <-> Pacific Bigfoot) + Mood-Driven Cinema Lighting
+  // Smooth multi-sensor targets from Databot (gracefully return to neutral when unbound/disconnected)
+  const targetEnvLight =
+    databotMod && typeof databotMod.envLight === 'number' ? databotMod.envLight : 0.45;
+  const targetSnowfall =
+    databotMod && typeof databotMod.snowfall === 'number' ? databotMod.snowfall : 0.2;
+  const targetSweat =
+    databotMod && typeof databotMod.sweat === 'number' ? databotMod.sweat : 0;
+  const targetAurora =
+    databotMod && typeof databotMod.aurora === 'number' ? databotMod.aurora : 0;
+  const targetUvGlow =
+    databotMod && typeof databotMod.uvGlow === 'number' ? databotMod.uvGlow : 0;
+
+  smoothEnvLight += (targetEnvLight - smoothEnvLight) * Math.min(1, dt * 2.8);
+  smoothSnowfall += (targetSnowfall - smoothSnowfall) * Math.min(1, dt * 2.4);
+  smoothSweat += (targetSweat - smoothSweat) * Math.min(1, dt * 2.2);
+  smoothAurora += (targetAurora - smoothAurora) * Math.min(1, dt * 2.0);
+  smoothUvGlow += (targetUvGlow - smoothUvGlow) * Math.min(1, dt * 3.8);
+
+  if (databotRgbColor && databotRgbStrength > 0.04) {
+    // Convert perceptual sRGB sensor swatch cleanly into Three.js linear working color space
+    targetRgbColor.setRGB(databotRgbColor[0], databotRgbColor[1], databotRgbColor[2], THREE.SRGBColorSpace);
+    if (smoothRgbMix < 0.04) {
+      smoothRgbColor.copy(targetRgbColor);
+    } else {
+      smoothRgbColor.lerp(targetRgbColor, Math.min(1, dt * 6.5));
+    }
+    smoothRgbMix += (databotRgbStrength - smoothRgbMix) * Math.min(1, dt * 4.5);
+  } else {
+    smoothRgbMix += (0 - smoothRgbMix) * Math.min(1, dt * 2.5);
+  }
+
+  // Heat-coupled environmental brightness boost (as temp rises, environment gently brightens & warms too)
+  const effectiveEnvLight = Math.max(0, Math.min(1, smoothEnvLight + smoothSweat * 0.28));
+
+  // Smooth coat transition (Alpine Yeti <-> Pacific Bigfoot) + Mood & Ambient Light Cinema Lighting
   currentCoatMix += (targetCoatMix - currentCoatMix) * Math.min(1, dt * 5.0);
   yeti.setCoatMix(currentCoatMix);
-  scene.background.lerpColors(yetiBg, bigfootBg, currentCoatMix);
+
+  tmpBgNight.lerpColors(yetiNightBg, bigfootNightBg, currentCoatMix);
+  tmpBgMid.lerpColors(yetiBg, bigfootBg, currentCoatMix);
+  tmpBgDay.lerpColors(yetiDayBg, bigfootDayBg, currentCoatMix);
+  if (effectiveEnvLight < 0.45) {
+    scene.background.lerpColors(tmpBgNight, tmpBgMid, effectiveEnvLight / 0.45);
+  } else {
+    scene.background.lerpColors(tmpBgMid, tmpBgDay, (effectiveEnvLight - 0.45) / 0.55);
+  }
+  if (smoothSweat > 0.05) {
+    scene.background.lerp(tmpHeatBg, smoothSweat * 0.34);
+  }
   scene.fog.color.copy(scene.background);
   rimLight.color.lerpColors(yetiRimCol, bigfootRimCol, currentCoatMix);
   moteMat.color.lerpColors(yetiMoteCol, bigfootMoteCol, currentCoatMix);
@@ -712,11 +921,23 @@ function animate(now) {
     3.85 - smoothMoodWarmth * 0.55,
     3.15 + smoothMoodWarmth * 1.45
   );
-  keyLight.color.lerpColors(waryKeyCol, warmKeyCol, smoothMoodWarmth * 0.85 + currentCoatMix * 0.15);
-  keyLight.intensity = 2.05 + smoothMoodWarmth * 0.28;
-  rimLight.intensity = 1.68 - smoothMoodWarmth * 0.26;
-  warmBounceLight.intensity = smoothMoodWarmth * (1.28 + 0.14 * Math.sin(clockTime * 1.9));
-  eyeFillLight.intensity = 0.68 + smoothMoodWarmth * 0.22;
+  keyLight.color.lerpColors(waryKeyCol, warmKeyCol, Math.min(1, smoothMoodWarmth * 0.85 + currentCoatMix * 0.15 + smoothSweat * 0.4));
+  const lightMul = 0.48 + effectiveEnvLight * 1.05;
+  hemiLight.intensity = (0.42 + effectiveEnvLight * 1.15);
+  keyLight.intensity = (2.05 + smoothMoodWarmth * 0.28) * lightMul;
+  rimLight.intensity = (1.68 - smoothMoodWarmth * 0.26) * (0.72 + effectiveEnvLight * 0.45);
+  warmBounceLight.intensity = (smoothMoodWarmth + smoothSweat * 0.65) * (1.28 + 0.14 * Math.sin(clockTime * 1.9));
+  eyeFillLight.intensity = (0.68 + smoothMoodWarmth * 0.22) * (0.65 + effectiveEnvLight * 0.65);
+
+  // Aurora Borealis sky curtain & emerald-violet polar bounce light
+  auroraUniforms.uTime.value = clockTime;
+  auroraUniforms.uIntensity.value = smoothAurora;
+  auroraMesh.visible = smoothAurora > 0.01;
+  auroraLight.intensity = smoothAurora * (1.85 + 0.35 * Math.sin(clockTime * 1.7));
+
+  // UVa neon-green blacklight point glow
+  uvPointLight.intensity = smoothUvGlow * (2.1 + 0.3 * Math.sin(clockTime * 4.5));
+
   if (yeti.furUniforms && yeti.furUniforms.uLightDir) {
     tmpKeyLightDir.copy(keyLight.position).normalize();
     yeti.furUniforms.uLightDir.value.copy(tmpKeyLightDir);
@@ -764,38 +985,105 @@ function animate(now) {
   currentGaze.x += (targetLookX + saccadeX - currentGaze.x) * Math.min(1, dt * 6.5);
   currentGaze.y += (targetLookY + saccadeY - currentGaze.y) * Math.min(1, dt * 6.5);
 
-  const desiredYaw = currentGaze.x * 0.24;
+  // Home Position X/Y axis response (expressive & crisp for explaining axes of motion!):
+  // X-axis roll (gazeX): tilting Databot left/right turns AND tilts Cryptid's head left/right
+  // Y-axis pitch (gazeY): tilting Databot nose up/down tilts Cryptid's head & gaze up/down
+  const hasDatabotGaze = Boolean(databotSteeringGaze);
+  const desiredYaw = currentGaze.x * (hasDatabotGaze ? 0.36 : 0.24);
   const desiredPitch =
-    -currentGaze.y * 0.16 -
+    -currentGaze.y * (hasDatabotGaze ? 0.29 : 0.16) -
     expr.boopFactor * 0.12 +
     mood.state.scritchBliss * 0.14 -
+    (expr.recoilFactor || 0) * 0.14 -
     expr.howlFactor * 0.36; // throws head back to howl!
-  // Sympathetic curious head tilt follows Databot roll (-Z tilts head clockwise to the right)
+  // Sympathetic curious head tilt follows Databot X-axis roll (-Z tilts head clockwise to viewer's right)
   const databotRollTilt =
-    databotMod && typeof databotMod.gazeX === 'number' ? -databotMod.gazeX * 0.15 : 0;
+    databotMod && typeof databotMod.gazeX === 'number' ? -databotMod.gazeX * 0.25 : 0;
   const desiredTilt = expr.headTiltTarget + databotRollTilt + Math.sin(clockTime * 0.65) * 0.025;
 
-  smoothHeadYaw += (desiredYaw - smoothHeadYaw) * Math.min(1, dt * 3.5);
-  smoothHeadPitch += (desiredPitch - smoothHeadPitch) * Math.min(1, dt * 3.8);
-  smoothHeadTilt += (desiredTilt - smoothHeadTilt) * Math.min(1, dt * 2.8);
-  smoothLeanZ += (expr.leanForward - smoothLeanZ) * Math.min(1, dt * 2.6);
-  smoothBrow += (expr.browInnerLift - smoothBrow) * Math.min(1, dt * 4.5);
-  smoothEyeOpen += (expr.eyeOpenness - smoothEyeOpen) * Math.min(1, dt * 4.5);
-  smoothPupil += (expr.pupilDilation - smoothPupil) * Math.min(1, dt * 3.0);
+  // Step Hop (pressure drop), Duck (pressure rise), and 360° Gyro Pirouette body physics!
+  let bodyOffsetY = 0;
+  let bodyScaleY = 1;
+  let bodyScaleXZ = 1;
+  let duckFactor = 0;
+  let spinFlare = 0;
+
+  if (hopTimer > 0) {
+    hopTimer = Math.max(0, hopTimer - dt);
+    const u = 1 - hopTimer / 0.96;
+    if (u < 0.12) {
+      // Anticipation crouch
+      const c = Math.sin((u / 0.12) * Math.PI);
+      bodyOffsetY = -0.1 * c;
+      bodyScaleY = 1 - 0.08 * c;
+      bodyScaleXZ = 1 + 0.05 * c;
+    } else if (u < 0.84) {
+      // Buoyant parabolic leap upward
+      const airU = (u - 0.12) / 0.72;
+      const arc = Math.sin(airU * Math.PI);
+      bodyOffsetY = arc * 0.62;
+      bodyScaleY = 1 + arc * 0.06;
+      bodyScaleXZ = 1 - arc * 0.03;
+    } else {
+      // Soft cushioned squash landing
+      const landU = (u - 0.84) / 0.16;
+      const squash = Math.sin(landU * Math.PI);
+      bodyOffsetY = -0.09 * squash;
+      bodyScaleY = 1 - 0.07 * squash;
+      bodyScaleXZ = 1 + 0.05 * squash;
+    }
+  } else if (duckTimer > 0) {
+    duckTimer = Math.max(0, duckTimer - dt);
+    const u = 1 - duckTimer / 1.4;
+    // Fast duck down, hold playfully low, smooth rise back up
+    duckFactor = u < 0.18 ? Math.sin((u / 0.18) * (Math.PI * 0.5)) : u < 0.74 ? 1 : Math.cos(((u - 0.74) / 0.26) * (Math.PI * 0.5));
+    bodyOffsetY = -0.52 * duckFactor;
+    bodyScaleY = 1 - 0.11 * duckFactor;
+    bodyScaleXZ = 1 + 0.07 * duckFactor;
+  }
+
+  if (pirouetteTimer > 0) {
+    pirouetteTimer = Math.max(0, pirouetteTimer - dt);
+    const u = 1 - pirouetteTimer / 1.35;
+    // Graceful cubic ease-in-out full 360° ballet twirl
+    const eased = u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
+    yeti.root.rotation.y = eased * Math.PI * 2;
+    spinFlare = Math.sin(u * Math.PI);
+  } else {
+    yeti.root.rotation.y = 0;
+  }
+
+  yeti.root.position.y = bodyOffsetY;
+  yeti.root.scale.set(bodyScaleXZ, bodyScaleY, bodyScaleXZ);
+
+  smoothHeadYaw += (desiredYaw - smoothHeadYaw) * Math.min(1, dt * 4.5);
+  smoothHeadPitch += (desiredPitch + duckFactor * 0.22 - smoothHeadPitch) * Math.min(1, dt * 4.8);
+  smoothHeadTilt += (desiredTilt - smoothHeadTilt) * Math.min(1, dt * 3.8);
+  smoothLeanZ += (expr.leanForward - smoothLeanZ) * Math.min(1, dt * 3.8);
+  smoothBrow += (expr.browInnerLift + duckFactor * 0.45 - smoothBrow) * Math.min(1, dt * 5.2);
+  smoothEyeOpen += (Math.min(1.08, Math.max(expr.eyeOpenness, duckFactor * 0.98)) - smoothEyeOpen) * Math.min(1, dt * 5.5);
+  smoothPupil += (expr.pupilDilation - smoothPupil) * Math.min(1, dt * 4.2);
   smoothSmile += (expr.mouthSmile - smoothSmile) * Math.min(1, dt * 3.5);
-  smoothMouthOpen += (expr.mouthOpen - smoothMouthOpen) * Math.min(1, dt * 7.5);
+  smoothMouthOpen += (expr.mouthOpen - smoothMouthOpen) * Math.min(1, dt * 8.0);
 
   const shakeAmp = mood.state.shakeTimer > 0 ? Math.min(1, mood.state.shakeTimer / 0.5) : 0;
   const shakeWave = shakeAmp * Math.sin(clockTime * 34.0);
 
-  // Breathing slows and deepens as he calms down
-  const breathRate = 1.65 - mood.state.calm * 0.45;
+  // Breathing slows as he calms, accelerates gently when overheated & perspiring
+  const breathRate = 1.65 - mood.state.calm * 0.45 + smoothSweat * 1.15;
   const breathPhase = clockTime * breathRate;
 
   yeti.furUniforms.uTime.value = clockTime;
   yeti.furUniforms.uShake.value = shakeAmp;
   yeti.furUniforms.uCalm.value = mood.state.calm;
-  yeti.stepCombRelaxation(dt, shakeAmp > 0.15);
+  yeti.furUniforms.uSpin.value = spinFlare;
+  yeti.furUniforms.uUvGlow.value = smoothUvGlow;
+  yeti.furUniforms.uFurTint.value.copy(smoothRgbColor);
+  yeti.furUniforms.uFurTintMix.value = smoothRgbMix;
+  yeti.furUniforms.uEnvLight.value = effectiveEnvLight;
+  yeti.furUniforms.uAurora.value = smoothAurora;
+  yeti.stepCombRelaxation(dt, shakeAmp > 0.15 || spinFlare > 0.25);
+  yeti.updatePerspiration(smoothSweat, dt);
 
   yeti.updateExpression({
     gazeX: currentGaze.x,
@@ -819,11 +1107,12 @@ function animate(now) {
   audio.updateContinuous(mood.state.calm, mood.state.pettingIntensity, mood.state.scritchBliss, breathPhase);
 
   // 4D Frosty Breath Vapor: sync softly with chest exhale phase (-cos(breathPhase) > 0)
+  // Fades away when overheated/sweating (frosty air vs warm weather!)
   yeti.noseGroup.getWorldPosition(noseWorldPos);
   const exhaleRate = -Math.cos(breathPhase);
   vaporSpawnTimer -= dt;
-  if (exhaleRate > 0.42 && vaporSpawnTimer <= 0) {
-    const breathStrength = 0.45 + exhaleRate * 0.45 + mood.state.calm * 0.28;
+  if (exhaleRate > 0.42 && vaporSpawnTimer <= 0 && smoothSweat < 0.65) {
+    const breathStrength = (0.45 + exhaleRate * 0.45 + mood.state.calm * 0.28) * (1 - smoothSweat * 0.9);
     spawnBreathVapor(noseWorldPos, 1, breathStrength);
     vaporSpawnTimer = 0.24;
   }
@@ -890,21 +1179,40 @@ function animate(now) {
     fireflyLight.intensity = 0;
   }
 
-  // Update drifting alpine snow / forest motes
-  for (let i = 0; i < MOTE_COUNT; i++) {
+  // Update drifting alpine snow / forest motes (scales dynamically into blizzard with Humidity!)
+  const activeMotes = Math.min(
+    MOTE_COUNT,
+    Math.round(BASE_MOTE_COUNT + smoothSnowfall * (MOTE_COUNT - BASE_MOTE_COUNT))
+  );
+  moteGeo.setDrawRange(0, activeMotes);
+  moteMat.size = 0.088 + smoothSnowfall * 0.068;
+  moteMat.opacity = 0.56 + smoothSnowfall * 0.36;
+  const fallTarget = -0.18 - smoothSnowfall * 0.92;
+  const windDrift = smoothSnowfall * 0.55;
+
+  for (let i = 0; i < activeMotes; i++) {
     const i3 = i * 3;
-    motePos[i3] += moteVel[i3] * dt + Math.sin(clockTime * 0.8 + i) * 0.002;
+    // Swirl motes in a joyful circular vortex during a Gyro Pirouette!
+    if (spinFlare > 0.05) {
+      const rx = motePos[i3];
+      const rz = motePos[i3 + 2];
+      moteVel[i3] += -rz * spinFlare * dt * 2.4;
+      moteVel[i3 + 2] += rx * spinFlare * dt * 2.4;
+    }
+    motePos[i3] += (moteVel[i3] + windDrift) * dt + Math.sin(clockTime * (0.8 + smoothSnowfall * 1.4) + i) * (0.002 + smoothSnowfall * 0.006);
     motePos[i3 + 1] += moteVel[i3 + 1] * dt;
     motePos[i3 + 2] += moteVel[i3 + 2] * dt;
-    // Gently damp burst velocities back toward calm drift
+    // Gently damp burst velocities back toward calm or blizzard drift
     moteVel[i3] *= 1 - dt * 0.6;
-    moteVel[i3 + 1] += (-0.18 - moteVel[i3 + 1]) * dt * 0.8;
+    moteVel[i3 + 1] += (fallTarget - moteVel[i3 + 1]) * dt * 1.1;
     moteVel[i3 + 2] *= 1 - dt * 0.6;
-    if (motePos[i3 + 1] < -2.6) {
-      motePos[i3] = (Math.random() - 0.5) * 7.5;
-      motePos[i3 + 1] = 2.6;
-      motePos[i3 + 2] = (Math.random() - 0.5) * 4.5 - 0.3;
+    if (motePos[i3 + 1] < -2.75) {
+      motePos[i3] = (Math.random() - 0.5) * 8.2;
+      motePos[i3 + 1] = 2.75;
+      motePos[i3 + 2] = (Math.random() - 0.5) * 4.8 - 0.3;
     }
+    if (motePos[i3] > 4.4) motePos[i3] = -4.4;
+    if (motePos[i3] < -4.4) motePos[i3] = 4.4;
   }
   moteGeo.attributes.position.needsUpdate = true;
 
@@ -929,11 +1237,20 @@ window.__yetiScene = {
   triggerBoop: () => btnBoop?.click(),
   triggerScritch: () => btnScritch?.click(),
   triggerShake: () => btnShake?.click(),
+  triggerRecoil: () => triggerCryptidRecoil('Demo'),
+  triggerHop: () => triggerCryptidHop(),
+  triggerDuck: () => triggerCryptidDuck(),
+  triggerPirouette: () => triggerCryptidPirouette(),
   getState: () => ({
     phase: mood.state.phase,
     calm: Number(mood.state.calm.toFixed(2)),
     affection: Number(mood.state.affection.toFixed(2)),
     coat: targetCoatMix < 0.5 ? 'yeti' : 'bigfoot',
     fireflyPresence: Number(fireflyPresence.toFixed(2)),
+    aurora: Number(smoothAurora.toFixed(2)),
+    uvGlow: Number(smoothUvGlow.toFixed(2)),
+    sweat: Number(smoothSweat.toFixed(2)),
+    snowfall: Number(smoothSnowfall.toFixed(2)),
+    envLight: Number(smoothEnvLight.toFixed(2)),
   }),
 };

@@ -58,22 +58,23 @@ test('DatabotSampleNormalizer maps Databot Home Position roll/pitch polarity and
   assert.equal(v3Flat.channels.pitch, 0);
   assert.ok(v3Flat.channels.shake !== undefined && v3Flat.channels.shake < 0.05);
 
-  // Home Position: banking right dips +Y down (ay < 0) -> positive roll (+right)
-  const v3BankRight = v3Norm.normalize(parseDatabotLine('m0.2;a0;s-0.707;f0.707;')!, 0.2);
+  // Official Home Position (power port toward body): +X (a) = RIGHT, +Y (s) = FORWARD, +Z (f) = UP
+  // Tilting RIGHT dips +X down (ax < 0) -> positive roll (+right)
+  const v3BankRight = v3Norm.normalize(parseDatabotLine('m0.2;a-0.707;s0;f0.707;')!, 0.2);
   assert.ok((v3BankRight.channels.roll ?? 0) > 40 && (v3BankRight.channels.roll ?? 0) < 44);
   assert.equal(v3BankRight.channels.pitch, 0);
 
-  // Banking left lifts +Y up (ay > 0) -> negative roll (-left)
-  const v3BankLeft = v3Norm.normalize(parseDatabotLine('m0.3;a0;s0.707;f0.707;')!, 0.3);
+  // Tilting LEFT lifts +X up (ax > 0) -> negative roll (-left)
+  const v3BankLeft = v3Norm.normalize(parseDatabotLine('m0.3;a0.707;s0;f0.707;')!, 0.3);
   assert.ok((v3BankLeft.channels.roll ?? 0) < -40 && (v3BankLeft.channels.roll ?? 0) > -44);
 
-  // Pitching nose up lifts +X up (ax > 0) -> positive pitch (+up)
-  const v3PitchUp = v3Norm.normalize(parseDatabotLine('m0.4;a0.707;s0;f0.707;')!, 0.4);
+  // Tilting nose UP lifts +Y up (ay > 0) -> positive pitch (+up)
+  const v3PitchUp = v3Norm.normalize(parseDatabotLine('m0.4;a0;s0.707;f0.707;')!, 0.4);
   assert.ok((v3PitchUp.channels.pitch ?? 0) > 40 && (v3PitchUp.channels.pitch ?? 0) < 44);
   assert.equal(v3PitchUp.channels.roll, 0);
 
-  // Pitching nose down dips +X down (ax < 0) -> negative pitch (-down)
-  const v3PitchDown = v3Norm.normalize(parseDatabotLine('m0.5;a-0.707;s0;f0.707;')!, 0.5);
+  // Tilting nose DOWN dips +Y down (ay < 0) -> negative pitch (-down)
+  const v3PitchDown = v3Norm.normalize(parseDatabotLine('m0.5;a0;s-0.707;f0.707;')!, 0.5);
   assert.ok((v3PitchDown.channels.pitch ?? 0) < -40 && (v3PitchDown.channels.pitch ?? 0) > -44);
 
   const v2Norm = new DatabotSampleNormalizer();
@@ -95,6 +96,37 @@ test('DatabotSampleNormalizer ignores unplugged temp probe (-127), clamps dark l
   // VL53L1X open-air sentinel (8190mm) must release cleanly to 400cm instead of freezing at last distance
   const openAir = norm.normalize(parseDatabotLine('m1.1;d8190;')!, 1.1);
   assert.equal(openAir.channels.distance, 400);
+
+  // Onboard PreTemp (P) fills channels.temp cleanly when external probe is unplugged (-127)
+  const onboardTemp = norm.normalize(parseDatabotLine('m1.2;t-127.0;P27.4;')!, 1.2);
+  assert.equal(onboardTemp.channels.temp, 27.4);
+});
+
+test('DatabotSampleNormalizer derives pressureDrop (Hop), pressureRise (Duck), UVa, and RGB color tint', () => {
+  const norm = new DatabotSampleNormalizer();
+  // Establish barometric baseline at 1013.20 hPa
+  const base = norm.normalize(parseDatabotLine('m1.0;p1013.20;')!, 1.0);
+  assert.equal(base.channels.pressure, 1013.2);
+  assert.equal(base.channels.pressureDrop, 0);
+  assert.equal(base.channels.pressureRise, 0);
+
+  // Sudden upward toss decreases air pressure -> pressureDrop > 0 (Hop!)
+  const tossUp = norm.normalize(parseDatabotLine('m1.1;p1012.96;')!, 1.1);
+  assert.ok((tossUp.channels.pressureDrop ?? 0) > 0.2);
+  assert.equal(tossUp.channels.pressureRise, 0);
+
+  // Sudden downward drop increases air pressure -> pressureRise > 0 (Duck!)
+  const dropDown = norm.normalize(parseDatabotLine('m1.2;p1013.45;')!, 1.2);
+  assert.ok((dropDown.channels.pressureRise ?? 0) > 0.2);
+  assert.equal(dropDown.channels.pressureDrop, 0);
+
+  // UVa digital sensor (C) & RGB color sensor (r, g, b)
+  const optics = norm.normalize(parseDatabotLine('m1.3;C340;r220;g40;b50;')!, 1.3);
+  assert.equal(optics.channels.uva, 340);
+  assert.ok(optics.rgbColor);
+  assert.equal(optics.rgbColor![0], 1);
+  assert.ok(optics.rgbColor![1] < 0.25);
+  assert.ok((optics.rgbStrength ?? 0) > 0.7);
 });
 
 test('buildDatabotConfigJson emits valid compact Databot V3 JSON config', () => {

@@ -491,8 +491,14 @@ function createInstancedFurSystem({ count, seed, sampleRootFn, combTexture, unif
       uCoatMix: uniforms.uCoatMix,
       uShake: uniforms.uShake,
       uCalm: uniforms.uCalm,
+      uSpin: uniforms.uSpin,
+      uUvGlow: uniforms.uUvGlow,
+      uFurTint: uniforms.uFurTint,
+      uFurTintMix: uniforms.uFurTintMix,
+      uEnvLight: uniforms.uEnvLight,
+      uAurora: uniforms.uAurora,
+      uLightDir: uniforms.uLightDir,
       uCombMap: { value: combTexture },
-      uLightDir: { value: new THREE.Vector3(0.48, 0.72, 0.50).normalize() },
       uRimDir: { value: new THREE.Vector3(-0.62, 0.45, -0.64).normalize() },
     },
     vertexShader: /* glsl */ `
@@ -504,6 +510,7 @@ function createInstancedFurSystem({ count, seed, sampleRootFn, combTexture, unif
 
       uniform float uTime;
       uniform float uShake;
+      uniform float uSpin;
       uniform sampler2D uCombMap;
 
       varying float vT;
@@ -532,15 +539,16 @@ function createInstancedFurSystem({ count, seed, sampleRootFn, combTexture, unif
         float lift = comb.b;
         float warmth = comb.a;
 
-        // Gentle alpine wind / breathing micro-sway + shake-off traveling wave
+        // Gentle alpine wind / breathing micro-sway + shake-off wave + centrifugal pirouette flare!
         float sway = sin(uTime * 1.45 + seed * 12.5 + aRoot.y * 2.2) * 0.032;
         float shakeWave = sin(uTime * 34.0 + aRoot.y * 5.0 + seed * 6.28) * uShake * 0.28;
+        float spinFlare = uSpin * (0.48 + 0.35 * guard);
 
-        // Bend strand smoothly from root outward along natural gravity/flow + user combing
+        // Bend strand smoothly from root outward along natural gravity/flow + user combing + spin flare
         vec3 bendDir = normalize(
-          N * (0.42 + lift * 0.55) +
-          F * (0.78 + combXY.y * 0.95) +
-          B * (combXY.x * 1.05 + sway + shakeWave)
+          N * (0.42 + lift * 0.55 + spinFlare * 1.15) +
+          F * (0.78 + combXY.y * 0.95 - spinFlare * 0.32) +
+          B * (combXY.x * 1.05 + sway + shakeWave - spinFlare * 0.55)
         );
 
         // Quadratic curve from root along N -> bendDir
@@ -571,8 +579,14 @@ function createInstancedFurSystem({ count, seed, sampleRootFn, combTexture, unif
       }
     `,
     fragmentShader: /* glsl */ `
+      uniform float uTime;
       uniform float uCoatMix;
       uniform float uCalm;
+      uniform float uUvGlow;
+      uniform vec3 uFurTint;
+      uniform float uFurTintMix;
+      uniform float uEnvLight;
+      uniform float uAurora;
       uniform vec3 uLightDir;
       uniform vec3 uRimDir;
 
@@ -599,6 +613,16 @@ function createInstancedFurSystem({ count, seed, sampleRootFn, combTexture, unif
         vec3 cMid  = mix(yetiMid,  bfMid,  uCoatMix);
         vec3 cTip  = mix(yetiTip,  bfTip,  uCoatMix);
 
+        // Live RGB Color Sensor fur tinting (rich saturated chroma preserved under ACES tone mapping!)
+        if (uFurTintMix > 0.005) {
+          vec3 tintRoot = uFurTint * 0.16;
+          vec3 tintMid  = uFurTint * 0.54;
+          vec3 tintTip  = uFurTint * 0.94;
+          cRoot = mix(cRoot, tintRoot, uFurTintMix * 0.94);
+          cMid  = mix(cMid,  tintMid,  uFurTintMix * 0.96);
+          cTip  = mix(cTip,  tintTip,  uFurTintMix * 0.98);
+        }
+
         // Natural per-strand tonal variation
         float shadeVar = 0.86 + 0.28 * vSeed;
         vec3 baseColor = mix(cRoot, cMid, smoothstep(0.0, 0.55, vT));
@@ -611,31 +635,51 @@ function createInstancedFurSystem({ count, seed, sampleRootFn, combTexture, unif
         vec3 L = normalize(uLightDir);
         vec3 R = normalize(uRimDir);
 
-        // Soft wrap diffuse lighting + root ambient occlusion
+        // Soft wrap diffuse lighting + root ambient occlusion (scales with ambient light sensor!)
         float ao = mix(0.34, 1.0, smoothstep(0.0, 0.72, vT));
-        float wrapDiff = max(0.0, (dot(N, L) + 0.45) / 1.45);
-        float hemi = 0.34 + 0.28 * (N.y * 0.5 + 0.5);
+        float lightScale = mix(0.52, 1.48, uEnvLight);
+        float wrapDiff = max(0.0, (dot(N, L) + 0.45) / 1.45) * lightScale;
+        float hemi = (0.34 + 0.28 * (N.y * 0.5 + 0.5)) * mix(0.55, 1.38, uEnvLight);
 
         // Kajiya-Kay dual-lobe anisotropic silky fur specular sheen
         vec3 H = normalize(L + V);
         float tDotH = dot(T, H);
         float sinTH = sqrt(max(0.001, 1.0 - tDotH * tDotH));
-        float specPrimary = pow(sinTH, 26.0) * 0.42 * (0.35 + 0.65 * vGuard);
-        float specSecondary = pow(sinTH, 8.0) * 0.16;
+        float specPrimary = pow(sinTH, 26.0) * 0.42 * (0.35 + 0.65 * vGuard) * lightScale;
+        float specSecondary = pow(sinTH, 8.0) * 0.16 * lightScale;
 
-        // Luminous backlit alpine/golden rim halo
+        // Luminous backlit alpine/golden rim halo + Aurora Borealis overhead emerald-violet bounce
         float fresnel = pow(1.0 - max(0.0, dot(N, V)), 2.4);
         float rimAlign = max(0.0, dot(N, R) * 0.5 + 0.5);
         vec3 rimColor = mix(vec3(0.56, 0.80, 1.0), vec3(1.0, 0.78, 0.48), uCoatMix);
         vec3 rimGlow = rimColor * fresnel * rimAlign * (0.35 + 0.65 * vT) * 0.72;
+        if (uAurora > 0.01) {
+          float auroraWave = 0.5 + 0.5 * sin(vWorldPos.x * 2.2 + uTime * 1.4);
+          vec3 auroraCol = mix(vec3(0.14, 1.0, 0.62), vec3(0.68, 0.34, 1.0), auroraWave);
+          float topMask = smoothstep(-0.2, 0.9, N.y) * (0.4 + 0.6 * fresnel);
+          rimGlow += auroraCol * topMask * uAurora * (0.4 + 0.6 * vT) * 0.78;
+        }
 
         // Subtle comforting golden-rose warmth where the user is actively petting
         vec3 petGlow = vec3(1.0, 0.84, 0.64) * vWarmth * 0.14 * vT;
 
+        // UVa Blacklight Fluorescence: radioactive neon-green glowing fur tips & guard hairs!
+        vec3 uvEmission = vec3(0.0);
+        if (uUvGlow > 0.005) {
+          float pulse = 0.88 + 0.12 * sin(uTime * 4.2 + vSeed * 6.28);
+          vec3 neonCore = vec3(0.16, 1.0, 0.14);
+          vec3 neonTip  = vec3(0.68, 1.0, 0.24);
+          float tipMask = smoothstep(0.18, 1.0, vT) * (0.45 + 0.55 * vGuard) + fresnel * 0.55;
+          uvEmission = mix(neonCore, neonTip, vT) * tipMask * uUvGlow * 1.25 * pulse;
+          baseColor = mix(baseColor, vec3(0.07, 0.32, 0.08), uUvGlow * 0.52);
+        }
+
+        vec3 specTint = mix(mix(vec3(0.95, 0.97, 1.0), vec3(1.0, 0.86, 0.70), uCoatMix), uFurTint, uFurTintMix * 0.62);
         vec3 lit = baseColor * (hemi + wrapDiff * 0.92) * ao
-                 + mix(vec3(0.95, 0.97, 1.0), vec3(1.0, 0.86, 0.70), uCoatMix) * (specPrimary + specSecondary) * ao * vT
+                 + specTint * (specPrimary + specSecondary) * ao * vT
                  + rimGlow
-                 + petGlow;
+                 + petGlow
+                 + uvEmission;
 
         gl_FragColor = vec4(lit, 1.0);
       }
@@ -683,6 +727,13 @@ export function createYetiRig() {
     uCoatMix: { value: 0 }, // 0 = Alpine Yeti, 1 = Pacific Bigfoot
     uShake: { value: 0 },
     uCalm: { value: 0.28 },
+    uSpin: { value: 0 },
+    uUvGlow: { value: 0 },
+    uFurTint: { value: new THREE.Color(1, 1, 1) },
+    uFurTintMix: { value: 0 },
+    uEnvLight: { value: 0.45 },
+    uAurora: { value: 0 },
+    uLightDir: { value: new THREE.Vector3(0.48, 0.72, 0.50).normalize() },
   };
 
   const skinMat = new THREE.MeshStandardMaterial({
@@ -1053,6 +1104,89 @@ export function createYetiRig() {
     noseMat.color.lerpColors(yetiNoseColor, bigfootNoseColor, mixVal);
   }
 
+  // --- Heavy Perspiration 3D Sweat Droplets (attached cleanly on outer brow, temples & cheeks) ---
+  const sweatGroup = new THREE.Group();
+  headGroup.add(sweatGroup);
+  const sweatGeo = new THREE.SphereGeometry(0.036, 12, 12);
+  sweatGeo.scale(0.76, 1.48, 0.74); // glistening cinema teardrop bead
+  const sweatMat = new THREE.MeshPhysicalMaterial({
+    color: 0xd8f4ff,
+    emissive: 0x224c66,
+    emissiveIntensity: 0.42,
+    roughness: 0.04,
+    metalness: 0.08,
+    transparent: true,
+    opacity: 0.92,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.03,
+  });
+  const sweatDrops = [];
+  const sweatAnchors = [
+    [-0.30, 0.40, 0.91],
+    [-0.18, 0.45, 0.95],
+    [-0.05, 0.47, 0.97],
+    [0.08, 0.46, 0.97],
+    [0.21, 0.44, 0.95],
+    [0.32, 0.39, 0.91],
+    [-0.41, 0.24, 0.89],
+    [0.41, 0.23, 0.89],
+    [-0.36, 0.04, 0.92],
+    [0.37, 0.03, 0.92],
+    [-0.25, 0.34, 0.96],
+    [0.25, 0.35, 0.96],
+    [-0.12, 0.38, 0.98],
+    [0.14, 0.37, 0.98],
+  ];
+  for (let i = 0; i < sweatAnchors.length; i++) {
+    const [ax, ay, az] = sweatAnchors[i];
+    const m = new THREE.Mesh(sweatGeo, sweatMat);
+    m.visible = false;
+    sweatGroup.add(m);
+    sweatDrops.push({
+      mesh: m,
+      baseX: ax,
+      baseY: ay,
+      baseZ: az,
+      phase: i / sweatAnchors.length,
+      speed: 0.24 + (i % 5) * 0.07,
+      size: 0.75 + (i % 4) * 0.22,
+    });
+  }
+
+  function updatePerspiration(sweatLevel, dt) {
+    const level = Math.max(0, Math.min(1, sweatLevel));
+    // Skin glistens visibly as perspiration increases
+    skinMat.roughness = 0.74 - level * 0.4;
+    if (level <= 0.06) {
+      sweatGroup.visible = false;
+      return;
+    }
+    sweatGroup.visible = true;
+    const activeCount = Math.max(2, Math.ceil(level * sweatDrops.length));
+    for (let i = 0; i < sweatDrops.length; i++) {
+      const d = sweatDrops[i];
+      if (i >= activeCount) {
+        d.mesh.visible = false;
+        continue;
+      }
+      d.mesh.visible = true;
+      d.phase = (d.phase + dt * d.speed * (0.55 + level * 1.45)) % 1;
+      const p = d.phase;
+      // Swell in place (0..0.28), then roll smoothly down brow/cheek (0.28..1.0)
+      const slide = p < 0.28 ? 0 : Math.pow((p - 0.28) / 0.72, 1.55);
+      const dropScale =
+        (p < 0.28 ? 0.35 + (p / 0.28) * 0.65 : 1.0 - Math.max(0, (p - 0.85) / 0.15)) *
+        d.size *
+        (0.55 + level * 0.65);
+      d.mesh.position.set(
+        d.baseX + Math.sin(p * Math.PI * 2 + i) * 0.012,
+        d.baseY - slide * 0.42,
+        d.baseZ - slide * 0.045
+      );
+      d.mesh.scale.setScalar(Math.max(0.01, dropScale));
+    }
+  }
+
   function updateExpression({
     gazeX,
     gazeY,
@@ -1129,6 +1263,7 @@ export function createYetiRig() {
     paintPetStroke,
     stepCombRelaxation,
     setCoatMix,
+    updatePerspiration,
     updateExpression,
     clickableMeshes: [headMesh, shoulderMesh, noseBody],
   };

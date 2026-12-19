@@ -31,12 +31,15 @@ export type DatabotHardwareKey =
   | 'magneto'
   | 'Ldist'
   | 'ambLight'
+  | 'rgbLight'
+  | 'UV'
   | 'noise'
   | 'hum'
   | 'co2'
   | 'voc'
   | 'aqi'
   | 'pressure'
+  | 'Ptemp'
   | 'alti'
   | 'Etemp1'
   | 'sysCheck';
@@ -54,9 +57,14 @@ export type DatabotChannelId =
   | 'distance'
   | 'sound'
   | 'light'
+  | 'uva'
+  | 'rgbHue'
   | 'co2'
   | 'humidity'
   | 'voc'
+  | 'pressure'
+  | 'pressureDrop'
+  | 'pressureRise'
   | 'altitude'
   | 'temp';
 
@@ -102,8 +110,8 @@ export const DATABOT_CHANNELS: ReadonlyArray<DatabotChannelSpec> = [
   },
   {
     id: 'roll',
-    label: 'Roll (Left ↔ Right)',
-    shortLabel: 'Roll',
+    label: 'Roll X (Left ↔ Right)',
+    shortLabel: 'Roll X',
     family: 'motion',
     hardwareKey: 'accl',
     unit: '°',
@@ -111,12 +119,12 @@ export const DATABOT_CHANNELS: ReadonlyArray<DatabotChannelSpec> = [
     defaultRange: [-45, 45],
     roomZeroSpan: 40,
     bipolar: true,
-    hint: 'Hold flat with Databot logo near wrist; bank left or right',
+    hint: 'Home Position (power port toward you): tilt left or right along X-axis',
   },
   {
     id: 'pitch',
-    label: 'Pitch (Up ↔ Down)',
-    shortLabel: 'Pitch',
+    label: 'Pitch Y (Up ↔ Down)',
+    shortLabel: 'Pitch Y',
     family: 'motion',
     hardwareKey: 'accl',
     unit: '°',
@@ -124,7 +132,7 @@ export const DATABOT_CHANNELS: ReadonlyArray<DatabotChannelSpec> = [
     defaultRange: [-45, 45],
     roomZeroSpan: 40,
     bipolar: true,
-    hint: 'Hold flat with Databot logo near wrist; tip nose up or down',
+    hint: 'Home Position (power port toward you): tilt front edge up or down along Y-axis',
   },
   {
     id: 'shake',
@@ -212,6 +220,30 @@ export const DATABOT_CHANNELS: ReadonlyArray<DatabotChannelSpec> = [
     hint: 'Shade with your hand or move near a lamp/window',
   },
   {
+    id: 'uva',
+    label: 'UVa Light',
+    shortLabel: 'UVa',
+    family: 'light',
+    hardwareKey: 'UV',
+    unit: 'µW/cm²',
+    decimals: 0,
+    defaultRange: [12, 550],
+    roomZeroSpan: 220,
+    hint: 'Shine a UV flashlight or sunlight on the UV sensor window',
+  },
+  {
+    id: 'rgbHue',
+    label: 'RGB Color Sensor',
+    shortLabel: 'RGB',
+    family: 'light',
+    hardwareKey: 'rgbLight',
+    unit: '°',
+    decimals: 0,
+    defaultRange: [0, 360],
+    roomZeroSpan: 180,
+    hint: 'Hold a colorful object or screen close to the optical window',
+  },
+  {
     id: 'co2',
     label: 'Breath CO₂',
     shortLabel: 'CO₂',
@@ -248,6 +280,43 @@ export const DATABOT_CHANNELS: ReadonlyArray<DatabotChannelSpec> = [
     hint: 'Responds to breath and ambient air chemistry',
   },
   {
+    id: 'pressure',
+    label: 'Air Pressure',
+    shortLabel: 'Pressure',
+    family: 'air',
+    hardwareKey: 'pressure',
+    unit: 'hPa',
+    decimals: 2,
+    defaultRange: [980, 1030],
+    roomZeroSpan: 0.25,
+    bipolar: true,
+    hint: 'Barometric pressure (decreases when lifted up, increases downward)',
+  },
+  {
+    id: 'pressureDrop',
+    label: 'Pressure Drop (Up / Toss)',
+    shortLabel: 'ΔP Up',
+    family: 'air',
+    hardwareKey: 'pressure',
+    unit: 'hPa',
+    decimals: 2,
+    defaultRange: [0.02, 0.22],
+    roomZeroSpan: 0.16,
+    hint: 'Toss or lift Databot upward for a sudden air-pressure decrease',
+  },
+  {
+    id: 'pressureRise',
+    label: 'Pressure Rise (Down)',
+    shortLabel: 'ΔP Down',
+    family: 'air',
+    hardwareKey: 'pressure',
+    unit: 'hPa',
+    decimals: 2,
+    defaultRange: [0.02, 0.22],
+    roomZeroSpan: 0.16,
+    hint: 'Drop or swoop Databot downward for a sudden air-pressure increase',
+  },
+  {
     id: 'altitude',
     label: 'Barometric Lift',
     shortLabel: 'Altitude',
@@ -261,15 +330,15 @@ export const DATABOT_CHANNELS: ReadonlyArray<DatabotChannelSpec> = [
   },
   {
     id: 'temp',
-    label: 'Temp Probe',
+    label: 'Temperature',
     shortLabel: 'Temp',
     family: 'air',
-    hardwareKey: 'Etemp1',
+    hardwareKey: 'Ptemp',
     unit: '°C',
     decimals: 1,
-    defaultRange: [18, 36],
-    roomZeroSpan: 6,
-    hint: 'Pinch the external probe tip to warm it',
+    defaultRange: [20, 34],
+    roomZeroSpan: 4.5,
+    hint: 'Warm Databot in your hands, near a lamp, or with Temp Probe 1',
   },
 ];
 
@@ -290,6 +359,10 @@ export interface DatabotSample {
   timestampSec: number;
   raw: Record<string, number>;
   channels: Partial<Record<DatabotChannelId, number>>;
+  /** Live normalized RGB color [0..1, 0..1, 0..1] when RGB light sensor is active */
+  rgbColor?: [number, number, number];
+  /** Chromatic vividness 0..1 of the current RGB reading (0 in darkness/pure white) */
+  rgbStrength?: number;
   batteryPercent: number | null;
 }
 
@@ -431,14 +504,19 @@ const RAD_TO_DEG = 180 / Math.PI;
 export class DatabotSampleNormalizer {
   /** Multiplier to convert raw acceleration into `g` (1.0 for V3, 1/9.80665 for V2) */
   private accelToG: number | null = null;
+  /** Slow adaptive barometric baseline (hPa) for sudden upward/downward pressure deltas */
+  private pressureBaseline: number | null = null;
 
   reset(): void {
     this.accelToG = null;
+    this.pressureBaseline = null;
   }
 
   normalize(record: RawDatabotRecord, fallbackTimeSec: number): DatabotSample {
     const f = record.fields;
     const channels: Partial<Record<DatabotChannelId, number>> = {};
+    let rgbColor: [number, number, number] | undefined;
+    let rgbStrength: number | undefined;
 
     // 1. Accelerometer -> auto-scale V2 (m/s^2) vs V3 (g), then derive tilt, roll, pitch, shake
     const hasAccVec =
@@ -461,12 +539,13 @@ export class DatabotSampleNormalizer {
       const az = f.f * scaleG;
       const magG = Math.hypot(ax, ay, az);
       const tiltDeg = Math.atan2(Math.hypot(ax, ay), az) * RAD_TO_DEG;
-      // Databot Home Position (logo near wrist, face up): +X = forward, +Y = right, +Z = up.
-      // Because MEMS accelerometers measure proper acceleration (+1g along the upward vector):
-      // - Banking right dips +Y downward (ay < 0), so roll uses -ay (+ = right, - = left).
-      // - Tipping nose up raises +X upward (ax > 0), so pitch uses +ax (+ = up, - = down).
-      const rawRollDeg = Math.atan2(-ay, Math.hypot(ax, az)) * RAD_TO_DEG;
-      const rawPitchDeg = Math.atan2(ax, Math.hypot(ay, az)) * RAD_TO_DEG;
+      // Official Databot Home Position (case X/Y markings, USB power port pointing back toward body):
+      // +X (Ax = a) points RIGHT, +Y (Ay = s) points FORWARD away from body, +Z (Az = f) points UP.
+      // MEMS accelerometers report proper acceleration (+1g along upward normal vector):
+      // - Tilting RIGHT dips +X downward (ax < 0), so roll uses -ax (+ = right, - = left).
+      // - Tilting UP lifts +Y upward (ay > 0), so pitch uses +ay (+ = up, - = down).
+      const rawRollDeg = Math.atan2(-ax, Math.hypot(ay, az)) * RAD_TO_DEG;
+      const rawPitchDeg = Math.atan2(ay, Math.hypot(ax, az)) * RAD_TO_DEG;
       const applyDeadband = (deg: number, band = 2.5) =>
         Math.abs(deg) <= band ? 0 : Math.sign(deg) * (Math.abs(deg) - band);
       channels.tilt = Math.max(0, Math.min(180, tiltDeg));
@@ -511,12 +590,56 @@ export class DatabotSampleNormalizer {
       channels.sound = f.n;
     }
 
-    // 6. Ambient Light (lux; clamp tiny negative indoor dark offsets to 0)
+    // 6. Ambient Light, UVa, and RGB Color Light
     if (typeof f.l === 'number' && f.l > -2) {
       channels.light = Math.max(0, f.l);
     }
+    // UVa: V3 Digital UVA `C` (µW/cm²), Analog UVA `ua` (mW/cm² -> µW/cm²), or UV Index `u`
+    if (typeof f.C === 'number' && Number.isFinite(f.C)) {
+      channels.uva = Math.max(0, f.C);
+    } else if (typeof f.ua === 'number' && Number.isFinite(f.ua)) {
+      channels.uva = Math.max(0, f.ua * 1000);
+    } else if (typeof f.u === 'number' && Number.isFinite(f.u)) {
+      channels.uva = Math.max(0, f.u * 220);
+    }
+    // RGB Color sensor (`r`, `g`, `b` raw counts)
+    if (
+      typeof f.r === 'number' &&
+      typeof f.g === 'number' &&
+      typeof f.b === 'number' &&
+      f.r >= 0 &&
+      f.g >= 0 &&
+      f.b >= 0
+    ) {
+      const rRaw = Math.max(0, f.r);
+      const gRaw = Math.max(0, f.g);
+      const bRaw = Math.max(0, f.b);
+      const sum = rRaw + gRaw + bRaw;
+      if (sum > 6) {
+        const maxC = Math.max(rRaw, gRaw, bRaw, 1e-4);
+        const minC = Math.min(rRaw, gRaw, bRaw);
+        const rn = rRaw / maxC;
+        const gn = gRaw / maxC;
+        const bn = bRaw / maxC;
+        const sat = (maxC - minC) / maxC;
+        let hue = 0;
+        if (maxC - minC > 1e-4) {
+          const d = maxC - minC;
+          if (maxC === rRaw) hue = ((gRaw - bRaw) / d + (gRaw < bRaw ? 6 : 0)) * 60;
+          else if (maxC === gRaw) hue = ((bRaw - rRaw) / d + 2) * 60;
+          else hue = ((rRaw - gRaw) / d + 4) * 60;
+        }
+        channels.rgbHue = ((hue % 360) + 360) % 360;
+        rgbColor = [rn, gn, bn];
+        rgbStrength = Math.min(1, sat * 1.35 * Math.min(1, sum / 35));
+      } else {
+        channels.rgbHue = 0;
+        rgbColor = [0.5, 0.5, 0.5];
+        rgbStrength = 0;
+      }
+    }
 
-    // 7. Air, Breath & Warmth
+    // 7. Air, Breath, Barometric Pressure & Warmth
     if (typeof f.c === 'number' && f.c > 0) {
       channels.co2 = f.c;
     }
@@ -526,18 +649,38 @@ export class DatabotSampleNormalizer {
     if (typeof f.v === 'number' && f.v >= 0) {
       channels.voc = f.v;
     }
+    if (typeof f.p === 'number' && f.p > 300 && f.p < 1200) {
+      channels.pressure = f.p;
+      if (this.pressureBaseline === null) {
+        this.pressureBaseline = f.p;
+      }
+      // Decrease in pressure => upward toss/lift (Hop); Increase => downward motion (Duck)
+      const deltaP = f.p - this.pressureBaseline;
+      channels.pressureDrop = Math.max(0, -deltaP);
+      channels.pressureRise = Math.max(0, deltaP);
+      // Slowly track ambient pressure drift (~2.5s time constant at 10Hz) so sudden tosses/drops pop cleanly
+      this.pressureBaseline += (f.p - this.pressureBaseline) * 0.04;
+    }
     if (typeof f.e === 'number' && Number.isFinite(f.e)) {
       channels.altitude = f.e;
     }
-    // External temp probe reports -127 when unplugged
+    // Prefer external temp probe `t` when plugged in (unplugged = -127), else fall back cleanly to onboard sensors (`P`, `q`, `o`)
     if (typeof f.t === 'number' && f.t > -90 && f.t < 130) {
       channels.temp = f.t;
+    } else if (typeof f.P === 'number' && f.P > -50 && f.P < 100) {
+      channels.temp = f.P;
+    } else if (typeof f.q === 'number' && f.q > -50 && f.q < 100) {
+      channels.temp = f.q;
+    } else if (typeof f.o === 'number' && f.o > -50 && f.o < 100) {
+      channels.temp = f.o;
     }
 
     return {
       timestampSec: record.timestampSec ?? fallbackTimeSec,
       raw: f,
       channels,
+      rgbColor,
+      rgbStrength,
       batteryPercent: parseBatteryFromFields(f),
     };
   }
@@ -567,6 +710,12 @@ export function buildDatabotConfigJson(options: DatabotConfigOptions): string {
   } else {
     for (const key of uniqueKeys) {
       payload[key] = true;
+      // Cover V2/V3 firmware alias keys safely without bloating packets
+      if (key === 'UV') {
+        payload.uv = true;
+      } else if (key === 'rgbLight') {
+        payload.rgb = true;
+      }
     }
   }
 

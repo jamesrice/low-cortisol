@@ -23,8 +23,10 @@ import {
 } from '../databot/databotProtocol';
 import {
   getSceneDatabotProfile,
+  YETI_DATABOT_PRESETS,
   type SceneBehaviorTarget,
   type SensorBinding,
+  type YetiDatabotPreset,
 } from '../databot/sceneBindings';
 import type { BindingRuntimeTelemetry } from '../databot/sensorMapper';
 import { getSceneById, type LowCortisolSceneId } from './sceneCatalog';
@@ -48,6 +50,10 @@ export interface DatabotPanelProps {
   onToggleLedSync: () => void;
   onPulseSimShake: () => void;
   onPulseSimBreath: () => void;
+  onPulseSimAction?: (
+    action: 'hop' | 'duck' | 'spin' | 'recoil' | 'aurora' | 'uva' | 'rgb' | 'heat'
+  ) => void;
+  onApplyYetiPreset?: (presetId: YetiDatabotPreset['id']) => void;
 }
 
 const FAMILIES: ReadonlyArray<DatabotSensorFamily> = ['motion', 'proximity', 'light', 'air'];
@@ -95,6 +101,8 @@ export function DatabotPanel({
   onToggleLedSync,
   onPulseSimShake,
   onPulseSimBreath,
+  onPulseSimAction,
+  onApplyYetiPreset,
 }: DatabotPanelProps) {
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [zeroedFlash, setZeroedFlash] = useState<boolean>(false);
@@ -284,26 +292,53 @@ export function DatabotPanel({
 
           {/* Simulator Impulse Bar */}
           {isSim && (
-            <div className="flex items-center gap-1.5 p-1.5 rounded-lg bg-black/30 border border-white/8">
-              <span className="text-[10px] uppercase tracking-wider text-[var(--muted)] px-1">
-                Sim Cue
-              </span>
-              <button
-                type="button"
-                onClick={onPulseSimShake}
-                className="flex-1 inline-flex items-center justify-center gap-1 py-1 px-2 rounded-md bg-white/7 hover:bg-white/14 text-[11px] text-[var(--text)] font-medium transition-colors cursor-pointer"
-              >
-                <Zap className="w-3 h-3" style={{ color: accent }} aria-hidden="true" />
-                <span>Shake</span>
-              </button>
-              <button
-                type="button"
-                onClick={onPulseSimBreath}
-                className="flex-1 inline-flex items-center justify-center gap-1 py-1 px-2 rounded-md bg-white/7 hover:bg-white/14 text-[11px] text-[var(--text)] font-medium transition-colors cursor-pointer"
-              >
-                <Wind className="w-3 h-3" style={{ color: accent }} aria-hidden="true" />
-                <span>Breath Puff</span>
-              </button>
+            <div className="flex flex-col gap-1.5 p-1.5 rounded-lg bg-black/30 border border-white/8">
+              <div className="flex items-center gap-1.5">
+                <span className="text-[10px] uppercase tracking-wider text-[var(--muted)] px-1">
+                  Sim Cue
+                </span>
+                <button
+                  type="button"
+                  onClick={onPulseSimShake}
+                  className="flex-1 inline-flex items-center justify-center gap-1 py-1 px-2 rounded-md bg-white/7 hover:bg-white/14 text-[11px] text-[var(--text)] font-medium transition-colors cursor-pointer"
+                >
+                  <Zap className="w-3 h-3" style={{ color: accent }} aria-hidden="true" />
+                  <span>Shake</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={onPulseSimBreath}
+                  className="flex-1 inline-flex items-center justify-center gap-1 py-1 px-2 rounded-md bg-white/7 hover:bg-white/14 text-[11px] text-[var(--text)] font-medium transition-colors cursor-pointer"
+                >
+                  <Wind className="w-3 h-3" style={{ color: accent }} aria-hidden="true" />
+                  <span>Breath Puff</span>
+                </button>
+              </div>
+              {activeScene === 'yeti' && onPulseSimAction && (
+                <div className="grid grid-cols-4 gap-1">
+                  {(
+                    [
+                      ['hop', 'Hop'],
+                      ['duck', 'Duck'],
+                      ['spin', 'Spin'],
+                      ['recoil', 'Recoil'],
+                      ['aurora', 'Aurora'],
+                      ['uva', 'UVa'],
+                      ['rgb', 'RGB'],
+                      ['heat', 'Sweat'],
+                    ] as const
+                  ).map(([act, lbl]) => (
+                    <button
+                      key={act}
+                      type="button"
+                      onClick={() => onPulseSimAction(act)}
+                      className="py-1 px-1.5 rounded-md bg-white/6 hover:bg-white/14 text-[10.5px] text-[var(--text)] font-medium transition-colors cursor-pointer"
+                    >
+                      {lbl}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
           )}
         </div>
@@ -339,6 +374,32 @@ export function DatabotPanel({
           <span>Reset</span>
         </button>
       </div>
+
+      {/* Cryptid One-Click Multi-Sensor Lesson Presets */}
+      {activeScene === 'yeti' && onApplyYetiPreset && (
+        <div className="flex flex-wrap gap-1">
+          {YETI_DATABOT_PRESETS.map((preset) => {
+            const enabledSet = new Set(preset.enabledTargets);
+            const isActivePreset =
+              bindings.length > 0 &&
+              bindings.every((b) => b.enabled === enabledSet.has(b.targetId));
+            return (
+              <button
+                key={preset.id}
+                type="button"
+                onClick={() => onApplyYetiPreset(preset.id)}
+                className={`px-2 py-1 rounded-md text-[10.5px] font-medium transition-colors cursor-pointer border ${
+                  isActivePreset
+                    ? 'border-[var(--db-accent)] bg-white/12 text-[var(--text)]'
+                    : 'border-white/10 bg-white/4 text-[var(--muted)] hover:text-[var(--text)] hover:bg-white/8'
+                }`}
+              >
+                {preset.label}
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       {/* Sensor -> Behavior Patchbay (hairline-separated rows, zero nested card chrome) */}
       <div className="flex flex-col divide-y divide-white/8 border-t border-[var(--glass-border)]">

@@ -83,12 +83,16 @@ export class DatabotSensorMapper {
   private wasAboveTrigger = new Map<string, boolean>();
   private roomZeros: Partial<Record<DatabotChannelId, number>> = {};
   private latestChannels: Partial<Record<DatabotChannelId, number>> = {};
+  private smoothRgb: [number, number, number] | null = null;
+  private smoothRgbStrength = 0;
 
   reset(): void {
     this.smoothed.clear();
     this.lastTriggerSec.clear();
     this.wasAboveTrigger.clear();
     this.latestChannels = {};
+    this.smoothRgb = null;
+    this.smoothRgbStrength = 0;
   }
 
   captureRoomZero(): Partial<Record<DatabotChannelId, number>> {
@@ -136,6 +140,21 @@ export class DatabotSensorMapper {
       }
     }
 
+    // Smooth live RGB color vector whenever present on the sample
+    if (sample.rgbColor) {
+      const [r, g, b] = sample.rgbColor;
+      const strength = sample.rgbStrength ?? 0;
+      if (!this.smoothRgb) {
+        this.smoothRgb = [r, g, b];
+        this.smoothRgbStrength = strength;
+      } else {
+        this.smoothRgb[0] += (r - this.smoothRgb[0]) * 0.24;
+        this.smoothRgb[1] += (g - this.smoothRgb[1]) * 0.24;
+        this.smoothRgb[2] += (b - this.smoothRgb[2]) * 0.24;
+        this.smoothRgbStrength += (strength - this.smoothRgbStrength) * 0.22;
+      }
+    }
+
     const profile = getSceneDatabotProfile(sceneId);
     const targetById = new Map(profile.targets.map((t) => [t.id, t]));
 
@@ -143,6 +162,8 @@ export class DatabotSensorMapper {
     const normalized: Record<string, number> = {};
     const triggers: string[] = [];
     const telemetry: Record<string, BindingRuntimeTelemetry> = {};
+    let includeRgb = false;
+    let rgbInfluence = 1;
 
     for (const binding of bindings) {
       const target = targetById.get(binding.targetId);
@@ -209,6 +230,11 @@ export class DatabotSensorMapper {
         normalized[target.id] = smoothNorm;
       }
 
+      if (binding.sensorId === 'rgbHue') {
+        includeRgb = true;
+        rgbInfluence = binding.influence;
+      }
+
       telemetry[binding.id] = {
         bindingId: binding.id,
         sensorId: binding.sensorId,
@@ -228,6 +254,12 @@ export class DatabotSensorMapper {
         values,
         normalized,
         triggers,
+        ...(includeRgb && this.smoothRgb
+          ? {
+              rgbColor: [this.smoothRgb[0], this.smoothRgb[1], this.smoothRgb[2]] as [number, number, number],
+              rgbStrength: Math.min(1, this.smoothRgbStrength * rgbInfluence),
+            }
+          : {}),
       },
       telemetry,
     };

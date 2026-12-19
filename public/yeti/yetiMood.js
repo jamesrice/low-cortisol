@@ -27,6 +27,8 @@ export function createYetiMoodController() {
     idleSeconds: 0,
     /** Active nose-boop reaction timer (seconds remaining) */
     boopTimer: 0,
+    /** Active startled recoil (wide-eyed pullback from heavy CO2 breath or loud sound) */
+    recoilTimer: 0,
     /** Active big growl & howl reaction timer (seconds remaining) */
     howlTimer: 0,
     /** Active fur shake-off wave timer (seconds remaining) */
@@ -90,6 +92,16 @@ export function createYetiMoodController() {
     return { event: 'boop' };
   }
 
+  /** Trigger a startled wide-eyed recoil (CO2 blast, loud sound, sudden surprise). */
+  function triggerRecoil() {
+    state.idleSeconds = 0;
+    state.fired15sCue = false;
+    state.stareTimer = 0;
+    state.recoilTimer = 1.85;
+    state.shakeTimer = Math.max(state.shakeTimer, 0.45);
+    return { event: 'recoil' };
+  }
+
   /** Trigger a big growl & mountain howl manually or after 30s untouched. */
   function triggerGrowlHowl() {
     state.howlTimer = 3.2;
@@ -118,6 +130,9 @@ export function createYetiMoodController() {
 
     if (state.boopTimer > 0) {
       state.boopTimer = Math.max(0, state.boopTimer - safeDt);
+    }
+    if (state.recoilTimer > 0) {
+      state.recoilTimer = Math.max(0, state.recoilTimer - safeDt);
     }
     if (state.howlTimer > 0) {
       state.howlTimer = Math.max(0, state.howlTimer - safeDt);
@@ -166,6 +181,8 @@ export function createYetiMoodController() {
     // Derive primary mood phase
     if (state.howlTimer > 0) {
       state.phase = 'howling';
+    } else if (state.recoilTimer > 0) {
+      state.phase = 'recoiling';
     } else if (state.boopTimer > 0) {
       state.phase = 'booped';
     } else if (state.calm >= 0.7 && state.affection >= 0.52) {
@@ -186,6 +203,12 @@ export function createYetiMoodController() {
    */
   function getExpressionTargets() {
     const boopFactor = state.boopTimer > 0 ? Math.sin((state.boopTimer / 1.65) * Math.PI) : 0;
+    // Sharp immediate startled recoil snap that gently eases back
+    const recoilProgress = state.recoilTimer > 0 ? 1 - state.recoilTimer / 1.85 : 0;
+    const recoilFactor =
+      state.recoilTimer > 0
+        ? Math.sin(Math.pow(Math.min(1, Math.max(0, recoilProgress)), 0.55) * Math.PI)
+        : 0;
     const howlProgress = state.howlTimer > 0 ? 1 - state.howlTimer / 3.2 : 0;
     // Growl builds (0..0.25), full mountain howl peaks (0.25..0.75), settles (0.75..1.0)
     const howlFactor =
@@ -200,38 +223,53 @@ export function createYetiMoodController() {
         -0.55 * (1 - state.calm) +
         0.58 * seekingFactor +
         0.35 * nurtureFactor +
-        0.65 * boopFactor -
+        0.65 * boopFactor +
+        0.92 * recoilFactor -
         0.95 * howlFactor,
-      // Upper eyelid openness: 1 = wide eager, 0.35 = blissful half-lidded, squints fiercely during howl
+      // Upper eyelid openness: 1 = wide eager/shocked, 0.35 = blissful half-lidded, squints fiercely during howl
       eyeOpenness: clamp01(
-        0.92 +
-          0.16 * seekingFactor +
-          0.18 * boopFactor -
-          0.42 * nurtureFactor * (0.45 + 0.55 * state.pettingIntensity) -
-          0.45 * state.scritchBliss -
-          0.35 * howlFactor
+        Math.max(
+          0.92 +
+            0.16 * seekingFactor +
+            0.18 * boopFactor -
+            0.42 * nurtureFactor * (0.45 + 0.55 * state.pettingIntensity) -
+            0.45 * state.scritchBliss -
+            0.35 * howlFactor,
+          recoilFactor > 0.08 ? 0.96 + recoilFactor * 0.24 : 0
+        )
       ),
-      // Pupil size: dilates warmly with affection & curiosity, contracts fiercely during howl
+      // Pupil size: dilates warmly with affection, contracts sharply in wide-eyed startled recoil
       pupilDilation: clamp01(
-        0.38 + 0.46 * state.affection + 0.22 * seekingFactor - 0.18 * boopFactor - 0.32 * howlFactor
+        0.38 +
+          0.46 * state.affection +
+          0.22 * seekingFactor -
+          0.18 * boopFactor -
+          0.34 * recoilFactor -
+          0.32 * howlFactor
       ),
       // Soft contented smile curl at mouth corners
       mouthSmile: clamp01(
-        0.08 + 0.68 * nurtureFactor + 0.35 * state.scritchBliss - 0.25 * boopFactor - 0.5 * howlFactor
+        0.08 + 0.68 * nurtureFactor + 0.35 * state.scritchBliss - 0.25 * boopFactor - 0.42 * recoilFactor - 0.5 * howlFactor
       ),
-      // Wide open jaw during big growl & howl!
-      mouthOpen: clamp01(howlFactor * 1.15),
+      // Wide open jaw during big growl & howl, or surprised little "O" gasp during recoil
+      mouthOpen: clamp01(Math.max(howlFactor * 1.15, recoilFactor * 0.44)),
       // Head tilt angle (curious puppy tilt when looking straight at user for attention!)
       headTiltTarget:
         seekingFactor * 0.20 +
         (state.stareTimer > 0 ? 0.08 : 0) -
         state.scritchBliss * 0.08 -
         howlFactor * 0.05,
-      // Forward lean toward viewer when seeking attention; tips head back during howl
-      leanForward: 0.16 * seekingFactor + 0.12 * state.pettingIntensity + 0.06 * nurtureFactor - 0.08 * howlFactor,
+      // Forward lean toward viewer when seeking attention; physically pulls BACK during startled recoil!
+      leanForward:
+        0.16 * seekingFactor +
+        0.12 * state.pettingIntensity +
+        0.06 * nurtureFactor -
+        0.42 * recoilFactor -
+        0.08 * howlFactor,
       // Force direct eye contact straight at the user after 15s of no touching!
       stareAtUser,
       howlFactor,
+      recoilFactor,
       // Cross-eyed focus factor during nose boop
       crossEye: boopFactor,
       boopFactor,
@@ -244,6 +282,7 @@ export function createYetiMoodController() {
     state,
     registerPet,
     triggerNoseBoop,
+    triggerRecoil,
     triggerGrowlHowl,
     triggerShakeOff,
     update,

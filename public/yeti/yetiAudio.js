@@ -470,6 +470,108 @@ export function createYetiAudio() {
     roarNoise.stop(hStart + 2.35);
   }
 
+  /** Startled wide-eyed inhaled gasp when CO2 blast or loud sound triggers recoil! */
+  function playRecoilGasp() {
+    if (!enabled || !ctx || !master || !noiseBuffer) return;
+    if (ctx.state !== 'running') ctx.resume().catch(() => {});
+    const now = ctx.currentTime;
+
+    const osc = ctx.createOscillator();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(165, now);
+    osc.frequency.exponentialRampToValueAtTime(310, now + 0.14);
+    osc.frequency.exponentialRampToValueAtTime(220, now + 0.28);
+    const og = ctx.createGain();
+    og.gain.setValueAtTime(0.0001, now);
+    og.gain.linearRampToValueAtTime(0.22, now + 0.035);
+    og.gain.exponentialRampToValueAtTime(0.0005, now + 0.32);
+    osc.connect(og);
+    og.connect(master);
+    osc.start(now);
+    osc.stop(now + 0.35);
+
+    // Quick surprised inward breath whoosh
+    const src = ctx.createBufferSource();
+    src.buffer = noiseBuffer;
+    const f = ctx.createBiquadFilter();
+    f.type = 'bandpass';
+    f.frequency.setValueAtTime(620, now);
+    f.frequency.exponentialRampToValueAtTime(1380, now + 0.18);
+    f.Q.value = 2.0;
+    const ng = ctx.createGain();
+    ng.gain.setValueAtTime(0.0001, now);
+    ng.gain.linearRampToValueAtTime(0.22, now + 0.05);
+    ng.gain.exponentialRampToValueAtTime(0.0005, now + 0.26);
+    src.connect(f);
+    f.connect(ng);
+    ng.connect(master);
+    src.start(now);
+    src.stop(now + 0.3);
+  }
+
+  /** Joyful buoyant springy hop sound on barometric pressure drop (upward toss)! */
+  function playHopBoing() {
+    if (!enabled || !ctx || !master) return;
+    if (ctx.state !== 'running') ctx.resume().catch(() => {});
+    const now = ctx.currentTime;
+
+    const osc = ctx.createOscillator();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(110, now);
+    osc.frequency.exponentialRampToValueAtTime(295, now + 0.18);
+    osc.frequency.exponentialRampToValueAtTime(240, now + 0.34);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.linearRampToValueAtTime(0.26, now + 0.03);
+    g.gain.exponentialRampToValueAtTime(0.0005, now + 0.38);
+    osc.connect(g);
+    g.connect(master);
+    osc.start(now);
+    osc.stop(now + 0.42);
+  }
+
+  /** Playful low ducking whoosh on barometric pressure increase (downward drop)! */
+  function playDuckCrouch() {
+    if (!enabled || !ctx || !master) return;
+    if (ctx.state !== 'running') ctx.resume().catch(() => {});
+    const now = ctx.currentTime;
+
+    const osc = ctx.createOscillator();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(220, now);
+    osc.frequency.exponentialRampToValueAtTime(84, now + 0.26);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.linearRampToValueAtTime(0.22, now + 0.04);
+    g.gain.exponentialRampToValueAtTime(0.0005, now + 0.32);
+    osc.connect(g);
+    g.connect(master);
+    osc.start(now);
+    osc.stop(now + 0.35);
+  }
+
+  /** Whimsical rising alpine chime swirl during a 360° gyro pirouette! */
+  function playPirouetteChime() {
+    if (!enabled || !ctx || !master) return;
+    if (ctx.state !== 'running') ctx.resume().catch(() => {});
+    const now = ctx.currentTime;
+    const notes = [392.0, 493.88, 587.33, 783.99];
+    notes.forEach((hz, idx) => {
+      const t0 = now + idx * 0.095;
+      const osc = ctx.createOscillator();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(hz, t0);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.linearRampToValueAtTime(0.11, t0 + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0004, t0 + 0.55);
+      osc.connect(g);
+      g.connect(master);
+      osc.start(t0);
+      osc.stop(t0 + 0.6);
+    });
+  }
+
   return {
     get enabled() {
       return enabled;
@@ -481,5 +583,9 @@ export function createYetiAudio() {
     playGrowlHowl,
     playNurturingSigh,
     playNoseBoopHuff,
+    playRecoilGasp,
+    playHopBoing,
+    playDuckCrouch,
+    playPirouetteChime,
   };
 }

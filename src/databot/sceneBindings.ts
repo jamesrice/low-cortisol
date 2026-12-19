@@ -49,6 +49,10 @@ export interface DatabotModulationPacket {
   normalized: Record<string, number>;
   /** Discrete trigger targetIds fired on this frame */
   triggers: string[];
+  /** Live smoothed RGB color [0..1, 0..1, 0..1] when an RGB color binding is active */
+  rgbColor?: [number, number, number];
+  /** Chromatic tint mix strength 0..1 for live RGB color sensing */
+  rgbStrength?: number;
 }
 
 export const SCENE_DATABOT_PROFILES: Record<LowCortisolSceneId, SceneDatabotProfile> = {
@@ -197,19 +201,39 @@ export const SCENE_DATABOT_PROFILES: Record<LowCortisolSceneId, SceneDatabotProf
 
   yeti: {
     sceneId: 'yeti',
-    presetName: 'Gentle Presence',
-    presetSummary: 'Bringing your hand close nurtures & calms the Cryptid, tilt guides gaze, shake gives a playful boop',
+    presetName: 'Full-Sensor Cryptid Lab',
+    presetSummary: 'Hold power port toward you (X=left/right, Y=up/down). Tilt to steer, breathe CO₂ to recoil, spin to pirouette, magnet for Aurora, UVa for neon glow, RGB for fur color & pressure for hop/duck',
     targets: [
+      { id: 'gazeX', label: 'Tilt Left ↔ Right (X)', description: 'Home position X-axis leans head & gaze left/right', kind: 'bipolar', min: -1.0, max: 1.0, neutral: 0.0 },
+      { id: 'gazeY', label: 'Head Up ↔ Down (Y)', description: 'Home position Y-axis tilts head & gaze up/down', kind: 'bipolar', min: -1.0, max: 1.0, neutral: 0.0 },
+      { id: 'recoil', label: 'Recoil Wide Eyes', description: 'Heavy CO₂ breath or loud sound startles him back', kind: 'trigger', min: 0, max: 1, neutral: 0 },
+      { id: 'envLight', label: 'Day ↔ Night Sky', description: 'Ambient light brightens or darkens the environment', kind: 'continuous', min: 0.0, max: 1.0, neutral: 0.45 },
+      { id: 'snowfall', label: 'Snowfall Blizzard', description: 'Humidity intensifies drifting alpine snowfall', kind: 'continuous', min: 0.0, max: 1.0, neutral: 0.2 },
+      { id: 'hop', label: 'Hop Up (ΔP Drop)', description: 'Toss/lift Databot up (air pressure drops) to hop', kind: 'trigger', min: 0, max: 1, neutral: 0 },
+      { id: 'duck', label: 'Duck Down (ΔP Rise)', description: 'Swoop Databot down (air pressure rises) to duck', kind: 'trigger', min: 0, max: 1, neutral: 0 },
+      { id: 'sweat', label: 'Heavy Perspiration', description: 'Rising temperature warms light & makes him sweat', kind: 'continuous', min: 0.0, max: 1.0, neutral: 0.0 },
+      { id: 'pirouette', label: '360° Pirouette', description: 'Spin Databot gyro for a joyful full-body twirl', kind: 'trigger', min: 0, max: 1, neutral: 0 },
+      { id: 'aurora', label: 'Aurora Borealis', description: 'Magnetic field unfurls polar northern lights', kind: 'continuous', min: 0.0, max: 1.0, neutral: 0.0 },
+      { id: 'uvGlow', label: 'Neon Green UVa Glow', description: 'UVa light triggers fluorescent neon-green fur', kind: 'continuous', min: 0.0, max: 1.0, neutral: 0.0 },
+      { id: 'furColor', label: 'RGB Fur Color', description: 'RGB light sensor tints his entire fur coat live', kind: 'continuous', min: 0.0, max: 1.0, neutral: 0.0 },
       { id: 'calm', label: 'Nurture Calm', description: 'Gentle proximity warms & soothes mood', kind: 'continuous', min: 0.0, max: 1.0, neutral: 0.0 },
-      { id: 'gazeX', label: 'Gaze Left ↔ Right', description: 'Follows your motion with curiosity', kind: 'bipolar', min: -1.0, max: 1.0, neutral: 0.0 },
-      { id: 'gazeY', label: 'Gaze Up ↔ Down', description: 'Vertical eye & head tracking', kind: 'bipolar', min: -1.0, max: 1.0, neutral: 0.0 },
-      { id: 'boop', label: 'Playful Boop', description: 'Trigger a joyful nose boop & fur shake', kind: 'trigger', min: 0, max: 1, neutral: 0 },
+      { id: 'boop', label: 'Playful Boop', description: 'Shake for a joyful nose boop & fur shake', kind: 'trigger', min: 0, max: 1, neutral: 0 },
     ],
     defaultBindings: [
-      { targetId: 'calm', sensorId: 'distance', enabled: true, influence: 0.85, smoothing: 0.78, invert: true, useRoomZero: false },
-      { targetId: 'gazeX', sensorId: 'roll', enabled: true, influence: 0.85, smoothing: 0.7, invert: false, useRoomZero: false },
-      { targetId: 'gazeY', sensorId: 'pitch', enabled: true, influence: 0.8, smoothing: 0.7, invert: false, useRoomZero: false },
-      { targetId: 'boop', sensorId: 'shake', enabled: true, influence: 0.8, smoothing: 0.25, invert: false, useRoomZero: false },
+      { targetId: 'gazeX', sensorId: 'roll', enabled: true, influence: 0.9, smoothing: 0.62, invert: false, useRoomZero: false },
+      { targetId: 'gazeY', sensorId: 'pitch', enabled: true, influence: 0.9, smoothing: 0.62, invert: false, useRoomZero: false },
+      { targetId: 'recoil', sensorId: 'co2', enabled: true, influence: 0.8, smoothing: 0.35, invert: false, useRoomZero: true },
+      { targetId: 'envLight', sensorId: 'light', enabled: true, influence: 0.85, smoothing: 0.72, invert: false, useRoomZero: false },
+      { targetId: 'snowfall', sensorId: 'humidity', enabled: true, influence: 0.9, smoothing: 0.65, invert: false, useRoomZero: true },
+      { targetId: 'pirouette', sensorId: 'spin', enabled: true, influence: 0.8, smoothing: 0.25, invert: false, useRoomZero: false },
+      { targetId: 'aurora', sensorId: 'magnet', enabled: true, influence: 0.9, smoothing: 0.65, invert: false, useRoomZero: true },
+      { targetId: 'hop', sensorId: 'pressureDrop', enabled: false, influence: 0.8, smoothing: 0.2, invert: false, useRoomZero: false },
+      { targetId: 'duck', sensorId: 'pressureRise', enabled: false, influence: 0.8, smoothing: 0.2, invert: false, useRoomZero: false },
+      { targetId: 'sweat', sensorId: 'temp', enabled: false, influence: 0.9, smoothing: 0.7, invert: false, useRoomZero: true },
+      { targetId: 'uvGlow', sensorId: 'uva', enabled: false, influence: 0.95, smoothing: 0.55, invert: false, useRoomZero: false },
+      { targetId: 'furColor', sensorId: 'rgbHue', enabled: false, influence: 0.95, smoothing: 0.6, invert: false, useRoomZero: false },
+      { targetId: 'calm', sensorId: 'distance', enabled: false, influence: 0.85, smoothing: 0.78, invert: true, useRoomZero: false },
+      { targetId: 'boop', sensorId: 'shake', enabled: true, influence: 0.75, smoothing: 0.22, invert: false, useRoomZero: false },
     ],
   },
 
@@ -267,6 +291,68 @@ export const SCENE_DATABOT_PROFILES: Record<LowCortisolSceneId, SceneDatabotProf
     ],
   },
 };
+
+export interface YetiDatabotPreset {
+  id: 'core' | 'action' | 'weather' | 'optics' | 'all';
+  label: string;
+  enabledTargets: ReadonlyArray<string>;
+}
+
+/** One-click classroom/demo presets for Cryptid so educators can focus on specific sensor groups or enable all. */
+export const YETI_DATABOT_PRESETS: ReadonlyArray<YetiDatabotPreset> = [
+  {
+    id: 'core',
+    label: 'Axes & Sky',
+    enabledTargets: ['gazeX', 'gazeY', 'recoil', 'envLight', 'snowfall', 'pirouette', 'aurora', 'boop'],
+  },
+  {
+    id: 'action',
+    label: 'Hop & Spin',
+    enabledTargets: ['gazeX', 'gazeY', 'hop', 'duck', 'pirouette', 'recoil', 'boop'],
+  },
+  {
+    id: 'weather',
+    label: 'Weather & Heat',
+    enabledTargets: ['envLight', 'snowfall', 'sweat', 'aurora', 'gazeX', 'gazeY'],
+  },
+  {
+    id: 'optics',
+    label: 'UV & RGB',
+    enabledTargets: ['uvGlow', 'furColor', 'envLight', 'aurora', 'gazeX', 'gazeY'],
+  },
+  {
+    id: 'all',
+    label: 'All Sensors',
+    enabledTargets: [
+      'gazeX',
+      'gazeY',
+      'recoil',
+      'envLight',
+      'snowfall',
+      'hop',
+      'duck',
+      'sweat',
+      'pirouette',
+      'aurora',
+      'uvGlow',
+      'furColor',
+      'boop',
+    ],
+  },
+];
+
+export function applyYetiPreset(
+  currentBindings: ReadonlyArray<SensorBinding>,
+  presetId: YetiDatabotPreset['id']
+): SensorBinding[] {
+  const preset = YETI_DATABOT_PRESETS.find((p) => p.id === presetId);
+  if (!preset) return [...currentBindings];
+  const enabledSet = new Set(preset.enabledTargets);
+  return currentBindings.map((b) => ({
+    ...b,
+    enabled: enabledSet.has(b.targetId),
+  }));
+}
 
 export function getSceneDatabotProfile(sceneId: LowCortisolSceneId): SceneDatabotProfile {
   return SCENE_DATABOT_PROFILES[sceneId] ?? SCENE_DATABOT_PROFILES.moss;

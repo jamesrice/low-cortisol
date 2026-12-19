@@ -30,9 +30,11 @@ import {
   type DatabotSample,
 } from './databot/databotProtocol';
 import {
+  applyYetiPreset,
   collectRequiredHardwareKeys,
   createDefaultBindingsForScene,
   type SensorBinding,
+  type YetiDatabotPreset,
 } from './databot/sceneBindings';
 import {
   DatabotSensorMapper,
@@ -689,6 +691,13 @@ export default function App() {
     setDatabotBindingsByScene((prev) => ({
       ...prev,
       [sceneId]: createDefaultBindingsForScene(sceneId),
+    }));
+  }, []);
+
+  const handleApplyYetiDatabotPreset = useCallback((presetId: YetiDatabotPreset['id']) => {
+    setDatabotBindingsByScene((prev) => ({
+      ...prev,
+      yeti: applyYetiPreset(prev.yeti ?? createDefaultBindingsForScene('yeti'), presetId),
     }));
   }, []);
 
@@ -1618,6 +1627,8 @@ export default function App() {
             onToggleLedSync: () => setDatabotLedSync((v) => !v),
             onPulseSimShake: () => databotClientRef.current?.pulseSimulatorShake(),
             onPulseSimBreath: () => databotClientRef.current?.pulseSimulatorBreath(),
+            onPulseSimAction: (action) => databotClientRef.current?.pulseSimulatorAction(action),
+            onApplyYetiPreset: handleApplyYetiDatabotPreset,
           }}
           webcamEnabled={handsActive}
           webcamLoading={handsLoading}

@@ -57,4 +57,15 @@ describe('Yeti emotional, calming & attention-seeking state machine', () => {
     assert.ok(expr.crossEye > 0.35, `Nose boop should trigger cute cross-eyed focus, got ${expr.crossEye}`);
     assert.ok(mood.state.shakeTimer > 0, 'Nose boop should trigger fur shake-off');
   });
+
+  it('triggers wide-eyed startled recoil pulling back on CO2 or sound blast', () => {
+    const mood = createYetiMoodController();
+    mood.triggerRecoil();
+    for (let i = 0; i < 12; i++) mood.update(1 / 60);
+    assert.equal(mood.state.phase, 'recoiling');
+    const expr = mood.getExpressionTargets();
+    assert.ok(expr.eyeOpenness >= 0.95, `Recoil should snap eyes wide open, got ${expr.eyeOpenness}`);
+    assert.ok(expr.leanForward < -0.1, `Recoil should pull head backward, got ${expr.leanForward}`);
+    assert.ok(expr.mouthOpen > 0.15, `Recoil should open mouth in startled gasp, got ${expr.mouthOpen}`);
+  });
 });
