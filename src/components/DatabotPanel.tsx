@@ -5,6 +5,7 @@ import {
   BluetoothOff,
   ChevronDown,
   Crosshair,
+  Hand,
   Pause,
   Play,
   RotateCcw,
@@ -51,7 +52,7 @@ export interface DatabotPanelProps {
   onPulseSimShake: () => void;
   onPulseSimBreath: () => void;
   onPulseSimAction?: (
-    action: 'hop' | 'duck' | 'spin' | 'recoil' | 'aurora' | 'uva' | 'rgb' | 'heat'
+    action: 'hop' | 'duck' | 'spin' | 'recoil' | 'aurora' | 'uva' | 'rgb' | 'heat' | 'pet'
   ) => void;
   onApplyYetiPreset?: (presetId: YetiDatabotPreset['id']) => void;
 }
@@ -232,14 +233,27 @@ export function DatabotPanel({
               <strong className="text-[var(--text)]">Simulate</strong> to test sensor routing now.
             </p>
           ) : (
-            <button
-              type="button"
-              disabled={isBusy}
-              onClick={() => onConnectBluetooth(true)}
-              className="self-start text-[10.5px] text-[var(--muted)] hover:text-[var(--text)] underline underline-offset-2 cursor-pointer bg-transparent border-0 p-0"
-            >
-              My Databot isn’t listed (show all BLE devices)
-            </button>
+            <div className="flex items-center justify-between gap-2">
+              <button
+                type="button"
+                disabled={isBusy}
+                onClick={() => onConnectBluetooth(true)}
+                className="text-[10.5px] text-[var(--muted)] hover:text-[var(--text)] underline underline-offset-2 cursor-pointer bg-transparent border-0 p-0"
+              >
+                My Databot isn’t listed (show all BLE)
+              </button>
+              {isBle && clientState.deviceName && (
+                <button
+                  type="button"
+                  disabled={isBusy}
+                  onClick={() => onConnectBluetooth(false)}
+                  className="text-[10.5px] hover:opacity-85 underline underline-offset-2 cursor-pointer bg-transparent border-0 p-0"
+                  style={{ color: accent }}
+                >
+                  Fresh scan
+                </button>
+              )}
+            </div>
           )}
         </div>
       ) : (
@@ -311,8 +325,18 @@ export function DatabotPanel({
                   className="flex-1 inline-flex items-center justify-center gap-1 py-1 px-2 rounded-md bg-white/7 hover:bg-white/14 text-[11px] text-[var(--text)] font-medium transition-colors cursor-pointer"
                 >
                   <Wind className="w-3 h-3" style={{ color: accent }} aria-hidden="true" />
-                  <span>Breath Puff</span>
+                  <span>Breath</span>
                 </button>
+                {activeScene === 'yeti' && onPulseSimAction && (
+                  <button
+                    type="button"
+                    onClick={() => onPulseSimAction('pet')}
+                    className="flex-1 inline-flex items-center justify-center gap-1 py-1 px-2 rounded-md bg-white/7 hover:bg-white/14 text-[11px] text-[var(--text)] font-medium transition-colors cursor-pointer"
+                  >
+                    <Hand className="w-3 h-3" style={{ color: accent }} aria-hidden="true" />
+                    <span>Pet</span>
+                  </button>
+                )}
               </div>
               {activeScene === 'yeti' && onPulseSimAction && (
                 <div className="grid grid-cols-4 gap-1">

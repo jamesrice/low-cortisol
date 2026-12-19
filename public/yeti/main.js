@@ -614,6 +614,7 @@ canvas.addEventListener(
 );
 
 let databotMod = null;
+let databotSpinMomentum = 0;
 let databotRgbColor = null;
 let databotRgbStrength = 0;
 let voiceFrame = null;
@@ -621,8 +622,15 @@ let voiceFrame = null;
 // --- Multi-Sensor Action Timers & Smoothed States ---
 let hopTimer = 0;
 let duckTimer = 0;
-let pirouetteTimer = 0;
+let pirouetteSpinning = false;
+let pirouetteAngle = 0;
+let pirouetteTargetAngle = 0;
+let pirouetteVelocity = 0;
+let pirouetteDir = 1;
 let smoothEnvLight = 0.45;
+let databotPetPhase = 0;
+let databotPetSparkleCooldown = 0;
+const databotPetPos = new THREE.Vector3();
 let smoothSnowfall = 0.2;
 let smoothSweat = 0;
 let smoothAurora = 0;
@@ -653,11 +661,24 @@ function triggerCryptidDuck() {
   showPhrase('*Duck!* Pressure rise crouch', 2.2);
 }
 
-function triggerCryptidPirouette() {
-  pirouetteTimer = 1.35;
-  audio.playPirouetteChime();
-  burstSnowMotes(new THREE.Vector3(0, 0.1, 0.3), 1.55);
-  showPhrase('360° Gyro Pirouette!', 2.4);
+function triggerCryptidPirouette(dir = 1) {
+  pirouetteDir = dir < 0 ? -1 : 1;
+  if (!pirouetteSpinning) {
+    pirouetteSpinning = true;
+    pirouetteAngle = 0;
+    pirouetteTargetAngle = pirouetteDir * Math.PI * 2;
+    pirouetteVelocity = pirouetteDir * 1.4;
+    audio.playPirouetteChime();
+    burstSnowMotes(new THREE.Vector3(0, 0.1, 0.3), 1.55);
+    showPhrase(pirouetteDir < 0 ? '360° Gyro Pirouette ↻' : '360° Gyro Pirouette ↺', 2.4);
+  } else {
+    // Already spinning: seamlessly extend by another full 360° revolution (bounded so stopping lands cleanly)
+    const remaining = (pirouetteTargetAngle - pirouetteAngle) * pirouetteDir;
+    if (remaining < Math.PI * 2.5) {
+      pirouetteTargetAngle += pirouetteDir * Math.PI * 2;
+      burstSnowMotes(new THREE.Vector3(0, 0.1, 0.3), 1.0);
+    }
+  }
 }
 
 window.addEventListener('message', (ev) => {
@@ -680,6 +701,9 @@ window.addEventListener('message', (ev) => {
     } else if (ev.data.type === 'lc:set-webcam') {
       const want = Boolean(ev.data.enabled);
       if (Boolean(hands.active) !== want && btnHands) btnHands.click();
+    } else if (ev.data.type === 'lc:set-coat') {
+      const coat = ev.data.coat === 'bigfoot' ? 'bigfoot' : 'yeti';
+      setCoat(coat);
     } else if (ev.data.type === 'lc:voice-frame') {
       voiceFrame = ev.data.active ? ev.data : null;
       if (ev.data.active && ev.data.puff) {
@@ -688,11 +712,16 @@ window.addEventListener('message', (ev) => {
     } else if (ev.data.type === 'lc:databot-mod') {
       if (!ev.data.active) {
         databotMod = null;
+        databotSpinMomentum = 0;
         databotRgbColor = null;
         databotRgbStrength = 0;
         return;
       }
       databotMod = ev.data.values && typeof ev.data.values === 'object' ? ev.data.values : {};
+      databotSpinMomentum =
+        typeof ev.data.spinMomentum === 'number' && Number.isFinite(ev.data.spinMomentum)
+          ? ev.data.spinMomentum
+          : 0;
       if (Array.isArray(ev.data.rgbColor) && ev.data.rgbColor.length === 3) {
         databotRgbColor = ev.data.rgbColor;
         databotRgbStrength = typeof ev.data.rgbStrength === 'number' ? ev.data.rgbStrength : 0.7;
@@ -714,7 +743,7 @@ window.addEventListener('message', (ev) => {
           } else if (trig === 'duck') {
             triggerCryptidDuck();
           } else if (trig === 'pirouette') {
-            triggerCryptidPirouette();
+            triggerCryptidPirouette(ev.data.spinDir === -1 ? -1 : 1);
           }
         }
       }
@@ -830,8 +859,30 @@ function animate(now) {
       const gy = typeof databotMod.gazeY === 'number' ? databotMod.gazeY : gazeTarget.y;
       gazeTarget.set(Math.max(-1, Math.min(1, gx)), Math.max(-1, Math.min(1, gy)));
     }
-    if (typeof databotMod.calm === 'number' && databotMod.calm > 0.25) {
-      mood.registerPet(0.35 + databotMod.calm * 0.55, 'chin', dt);
+    if (typeof databotMod.calm === 'number' && databotMod.calm > 0.16) {
+      // Live Databot 3D Fur Petting! Hovering hand over ToF distance sensor combs & strokes his coat;
+      // tilting Databot X/Y steers the stroke across his crown, cheeks, chin beard, and shoulders!
+      const petStrength = Math.min(1, (databotMod.calm - 0.12) / 0.88);
+      databotPetPhase += dt * (2.6 + petStrength * 3.8);
+      const aimX = typeof databotMod.gazeX === 'number' ? databotMod.gazeX * 0.52 : 0;
+      const aimY = typeof databotMod.gazeY === 'number' ? databotMod.gazeY * 0.58 : 0;
+      // Organic rhythmic palm sweep across his head, cheeks, chin beard & chest
+      const sweepX = aimX + Math.sin(databotPetPhase) * (0.34 + petStrength * 0.14);
+      const sweepY = aimY - 0.08 + Math.sin(databotPetPhase * 0.55) * 0.36;
+      const sweepZ = Math.sqrt(Math.max(0.2, 0.96 - sweepX * sweepX * 0.55 - sweepY * sweepY * 0.35));
+      databotPetPos.set(sweepX, sweepY, sweepZ);
+      const velX = Math.cos(databotPetPhase) * (0.55 + petStrength * 0.75);
+      const velY = Math.cos(databotPetPhase * 0.55) * 0.35 - 0.2;
+      yeti.paintPetStroke(databotPetPos, velX, velY, 5.4 + petStrength * 3.8);
+
+      const zone = sweepY > 0.32 ? 'brow' : sweepY < -0.22 ? 'chin' : 'chest';
+      mood.registerPet(0.32 + petStrength * 0.65, zone, dt);
+
+      databotPetSparkleCooldown -= dt;
+      if (petStrength > 0.5 && databotPetSparkleCooldown <= 0) {
+        databotPetSparkleCooldown = 0.45;
+        burstSnowMotes(databotPetPos, 0.45);
+      }
     }
   }
   if (voiceFrame && voiceFrame.active && (voiceFrame.level > 0.14 || voiceFrame.breath > 0.18)) {
@@ -1042,13 +1093,42 @@ function animate(now) {
     bodyScaleXZ = 1 + 0.07 * duckFactor;
   }
 
-  if (pirouetteTimer > 0) {
-    pirouetteTimer = Math.max(0, pirouetteTimer - dt);
-    const u = 1 - pirouetteTimer / 1.35;
-    // Graceful cubic ease-in-out full 360° ballet twirl
-    const eased = u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
-    yeti.root.rotation.y = eased * Math.PI * 2;
-    spinFlare = Math.sin(u * Math.PI);
+  if (pirouetteSpinning) {
+    // Keep chaining full 360° revolutions continuously while Databot keeps rotating!
+    const absMom = Math.abs(databotSpinMomentum);
+    if (absMom > 0.16) {
+      const momDir = databotSpinMomentum < 0 ? -1 : 1;
+      // If user continues spinning in the same direction, extend target seamlessly so he never stops mid-spin
+      if (momDir === pirouetteDir) {
+        const remaining = (pirouetteTargetAngle - pirouetteAngle) * pirouetteDir;
+        if (remaining < Math.PI * 1.35) {
+          pirouetteTargetAngle += pirouetteDir * Math.PI * 2;
+        }
+      }
+    }
+
+    const diff = pirouetteTargetAngle - pirouetteAngle;
+    const dist = Math.abs(diff);
+    const dirSign = diff >= 0 ? 1 : -1;
+    // Cruise ~5.6 rad/s (1.12s per full 360°), speeding up with faster hand spins, with smooth ease-out landing at 0°
+    const cruiseSpeed = 5.6 + absMom * 2.8;
+    const desiredSpeed = dist < 1.15 ? Math.max(0.85, cruiseSpeed * (dist / 1.15)) : cruiseSpeed;
+    const targetVel = dirSign * desiredSpeed;
+    pirouetteVelocity += (targetVel - pirouetteVelocity) * Math.min(1, dt * 11.0);
+
+    const step = pirouetteVelocity * dt;
+    if (dist <= Math.abs(step) + 0.012 && absMom <= 0.16) {
+      // Cleanly landed facing forward (exact multiple of 2π)
+      pirouetteSpinning = false;
+      pirouetteAngle = 0;
+      pirouetteTargetAngle = 0;
+      pirouetteVelocity = 0;
+      yeti.root.rotation.y = 0;
+    } else {
+      pirouetteAngle += step;
+      yeti.root.rotation.y = pirouetteAngle;
+      spinFlare = Math.min(1, Math.abs(pirouetteVelocity) / 5.4);
+    }
   } else {
     yeti.root.rotation.y = 0;
   }
@@ -1196,8 +1276,8 @@ function animate(now) {
     if (spinFlare > 0.05) {
       const rx = motePos[i3];
       const rz = motePos[i3 + 2];
-      moteVel[i3] += -rz * spinFlare * dt * 2.4;
-      moteVel[i3 + 2] += rx * spinFlare * dt * 2.4;
+      moteVel[i3] += -rz * pirouetteDir * spinFlare * dt * 2.4;
+      moteVel[i3 + 2] += rx * pirouetteDir * spinFlare * dt * 2.4;
     }
     motePos[i3] += (moteVel[i3] + windDrift) * dt + Math.sin(clockTime * (0.8 + smoothSnowfall * 1.4) + i) * (0.002 + smoothSnowfall * 0.006);
     motePos[i3 + 1] += moteVel[i3 + 1] * dt;

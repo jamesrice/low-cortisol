@@ -49,6 +49,10 @@ export interface DatabotModulationPacket {
   normalized: Record<string, number>;
   /** Discrete trigger targetIds fired on this frame */
   triggers: string[];
+  /** Signed rotation direction for directional triggers (+1 CCW, -1 CW) */
+  spinDir?: 1 | -1;
+  /** Signed continuous spin momentum (-1..+1) while Databot keeps rotating */
+  spinMomentum?: number;
   /** Live smoothed RGB color [0..1, 0..1, 0..1] when an RGB color binding is active */
   rgbColor?: [number, number, number];
   /** Chromatic tint mix strength 0..1 for live RGB color sensing */
@@ -212,11 +216,11 @@ export const SCENE_DATABOT_PROFILES: Record<LowCortisolSceneId, SceneDatabotProf
       { id: 'hop', label: 'Hop Up (ΔP Drop)', description: 'Toss/lift Databot up (air pressure drops) to hop', kind: 'trigger', min: 0, max: 1, neutral: 0 },
       { id: 'duck', label: 'Duck Down (ΔP Rise)', description: 'Swoop Databot down (air pressure rises) to duck', kind: 'trigger', min: 0, max: 1, neutral: 0 },
       { id: 'sweat', label: 'Heavy Perspiration', description: 'Rising temperature warms light & makes him sweat', kind: 'continuous', min: 0.0, max: 1.0, neutral: 0.0 },
-      { id: 'pirouette', label: '360° Pirouette', description: 'Spin Databot gyro for a joyful full-body twirl', kind: 'trigger', min: 0, max: 1, neutral: 0 },
+      { id: 'pirouette', label: '360° Pirouette', description: 'Rotate Databot ≥180° around Z-axis for a joyful full-body twirl', kind: 'trigger', min: 0, max: 1, neutral: 0 },
       { id: 'aurora', label: 'Aurora Borealis', description: 'Magnetic field unfurls polar northern lights', kind: 'continuous', min: 0.0, max: 1.0, neutral: 0.0 },
       { id: 'uvGlow', label: 'Neon Green UVa Glow', description: 'UVa light triggers fluorescent neon-green fur', kind: 'continuous', min: 0.0, max: 1.0, neutral: 0.0 },
       { id: 'furColor', label: 'RGB Fur Color', description: 'RGB light sensor tints his entire fur coat live', kind: 'continuous', min: 0.0, max: 1.0, neutral: 0.0 },
-      { id: 'calm', label: 'Nurture Calm', description: 'Gentle proximity warms & soothes mood', kind: 'continuous', min: 0.0, max: 1.0, neutral: 0.0 },
+      { id: 'calm', label: 'Fur Petting & Calm', description: 'Hover hand over ToF distance sensor to comb & pet fur (tilt X/Y to aim)', kind: 'continuous', min: 0.0, max: 1.0, neutral: 0.0 },
       { id: 'boop', label: 'Playful Boop', description: 'Shake for a joyful nose boop & fur shake', kind: 'trigger', min: 0, max: 1, neutral: 0 },
     ],
     defaultBindings: [
@@ -225,15 +229,15 @@ export const SCENE_DATABOT_PROFILES: Record<LowCortisolSceneId, SceneDatabotProf
       { targetId: 'recoil', sensorId: 'co2', enabled: true, influence: 0.8, smoothing: 0.35, invert: false, useRoomZero: true },
       { targetId: 'envLight', sensorId: 'light', enabled: true, influence: 0.85, smoothing: 0.72, invert: false, useRoomZero: false },
       { targetId: 'snowfall', sensorId: 'humidity', enabled: true, influence: 0.9, smoothing: 0.65, invert: false, useRoomZero: true },
-      { targetId: 'pirouette', sensorId: 'spin', enabled: true, influence: 0.8, smoothing: 0.25, invert: false, useRoomZero: false },
+      { targetId: 'pirouette', sensorId: 'spin', enabled: true, influence: 0.95, smoothing: 0.0, invert: false, useRoomZero: false },
       { targetId: 'aurora', sensorId: 'magnet', enabled: true, influence: 0.9, smoothing: 0.65, invert: false, useRoomZero: true },
       { targetId: 'hop', sensorId: 'pressureDrop', enabled: false, influence: 0.8, smoothing: 0.2, invert: false, useRoomZero: false },
       { targetId: 'duck', sensorId: 'pressureRise', enabled: false, influence: 0.8, smoothing: 0.2, invert: false, useRoomZero: false },
       { targetId: 'sweat', sensorId: 'temp', enabled: false, influence: 0.9, smoothing: 0.7, invert: false, useRoomZero: true },
       { targetId: 'uvGlow', sensorId: 'uva', enabled: false, influence: 0.95, smoothing: 0.55, invert: false, useRoomZero: false },
       { targetId: 'furColor', sensorId: 'rgbHue', enabled: false, influence: 0.95, smoothing: 0.6, invert: false, useRoomZero: false },
-      { targetId: 'calm', sensorId: 'distance', enabled: false, influence: 0.85, smoothing: 0.78, invert: true, useRoomZero: false },
-      { targetId: 'boop', sensorId: 'shake', enabled: true, influence: 0.75, smoothing: 0.22, invert: false, useRoomZero: false },
+      { targetId: 'calm', sensorId: 'distance', enabled: true, influence: 0.9, smoothing: 0.45, invert: true, useRoomZero: false },
+      { targetId: 'boop', sensorId: 'shake', enabled: true, influence: 0.65, smoothing: 0.22, invert: false, useRoomZero: false },
     ],
   },
 
@@ -303,7 +307,7 @@ export const YETI_DATABOT_PRESETS: ReadonlyArray<YetiDatabotPreset> = [
   {
     id: 'core',
     label: 'Axes & Sky',
-    enabledTargets: ['gazeX', 'gazeY', 'recoil', 'envLight', 'snowfall', 'pirouette', 'aurora', 'boop'],
+    enabledTargets: ['gazeX', 'gazeY', 'calm', 'recoil', 'envLight', 'snowfall', 'pirouette', 'aurora', 'boop'],
   },
   {
     id: 'action',
@@ -336,6 +340,7 @@ export const YETI_DATABOT_PRESETS: ReadonlyArray<YetiDatabotPreset> = [
       'aurora',
       'uvGlow',
       'furColor',
+      'calm',
       'boop',
     ],
   },
@@ -366,6 +371,26 @@ export function createDefaultBindingsForScene(sceneId: LowCortisolSceneId): Sens
   }));
 }
 
+/**
+ * Full set of onboard Databot V3 hardware keys used across all 12 Low Cortisol scenes.
+ * Streaming all 12 from initial connect lets users switch scenes, flip presets, or toggle
+ * individual sensors instantaneously in software without ever disconnecting the BLE link.
+ */
+export const ALL_DATABOT_HARDWARE_KEYS: ReadonlyArray<DatabotHardwareKey> = [
+  'accl',
+  'gyro',
+  'magneto',
+  'co2',
+  'hum',
+  'ambLight',
+  'pressure',
+  'Ptemp',
+  'UV',
+  'rgbLight',
+  'Ldist',
+  'noise',
+];
+
 /** Collect the exact set of Databot hardware config keys needed for the enabled bindings. */
 export function collectRequiredHardwareKeys(
   bindings: ReadonlyArray<SensorBinding>
@@ -377,6 +402,18 @@ export function collectRequiredHardwareKeys(
   }
   if (keys.size === 0) {
     keys.add('accl');
+  }
+  return Array.from(keys).sort();
+}
+
+/** Collect initial streaming superset so scene/preset/sensor toggles never drop BLE. */
+export function collectStreamingHardwareKeys(
+  bindings: ReadonlyArray<SensorBinding>
+): DatabotHardwareKey[] {
+  const keys = new Set<DatabotHardwareKey>(ALL_DATABOT_HARDWARE_KEYS);
+  for (const b of bindings) {
+    if (!b.enabled) continue;
+    keys.add(getChannelSpec(b.sensorId).hardwareKey);
   }
   return Array.from(keys).sort();
 }

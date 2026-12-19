@@ -12,9 +12,12 @@ import {
   voltsToBatteryPercent,
 } from './databotProtocol';
 import {
+  ALL_DATABOT_HARDWARE_KEYS,
   collectRequiredHardwareKeys,
   createDefaultBindingsForScene,
   getSceneDatabotProfile,
+  YETI_DATABOT_PRESETS,
+  applyYetiPreset,
 } from './sceneBindings';
 import { DatabotSensorMapper, normalizeChannelValue } from './sensorMapper';
 
@@ -183,11 +186,14 @@ test('normalizeChannelValue handles logarithmic lux and inversion cleanly', () =
   assert.ok(midLux > 0.4 && midLux < 0.7);
   assert.equal(highLux, 1);
 
-  const invClose = normalizeChannelValue('distance', 5, { useRoomZero: false, roomZero: undefined, invert: true });
+  const invClose = normalizeChannelValue('distance', 4, { useRoomZero: false, roomZero: undefined, invert: true });
   assert.equal(invClose, 1);
+  const invFar = normalizeChannelValue('distance', 60, { useRoomZero: false, roomZero: undefined, invert: true });
+  assert.equal(invFar, 0);
 });
 
-test('all 12 Low Cortisol scenes define complete, valid Databot profiles and hardware keys', () => {
+test('all 12 Low Cortisol scenes define complete, valid Databot profiles and hardware keys covered by initial BLE stream', () => {
+  const superset = new Set(ALL_DATABOT_HARDWARE_KEYS);
   for (const scene of LOW_CORTISOL_SCENES) {
     const profile = getSceneDatabotProfile(scene.id);
     assert.equal(profile.sceneId, scene.id);
@@ -201,5 +207,54 @@ test('all 12 Low Cortisol scenes define complete, valid Databot profiles and har
     }
     const keys = collectRequiredHardwareKeys(bindings);
     assert.ok(keys.length >= 1, `${scene.id} should require at least 1 Databot hardware key`);
+    for (const k of keys) {
+      assert.ok(superset.has(k), `${scene.id} key ${k} must be in ALL_DATABOT_HARDWARE_KEYS so scene switching never drops BLE`);
+    }
   }
+  const yetiDefaults = createDefaultBindingsForScene('yeti');
+  for (const preset of YETI_DATABOT_PRESETS) {
+    for (const k of collectRequiredHardwareKeys(applyYetiPreset(yetiDefaults, preset.id))) {
+      assert.ok(superset.has(k), `Yeti preset ${preset.id} key ${k} must be in ALL_DATABOT_HARDWARE_KEYS`);
+    }
+  }
+});
+
+test('Cryptid pirouette requires >=180° spin, supports both CW/CCW + multi-spin momentum, and separates from Shake', () => {
+  const normalizer = new DatabotSampleNormalizer();
+  const mapper = new DatabotSensorMapper();
+  const bindings = createDefaultBindingsForScene('yeti');
+
+  // 20° flick must not trigger pirouette
+  for (const [i, line] of ['m0.0;a0;s0;f9.81;x0;y0;z0;', 'm0.1;a0;s0;f9.81;x0;y0;z210;', 'm0.2;a0;s0;f9.81;x0;y0;z0;'].entries()) {
+    const res = mapper.evaluate('yeti', bindings, normalizer.normalize(parseDatabotLine(line)!, i * 0.1), i * 0.1);
+    assert.ok(!res.packet.triggers.includes('pirouette'));
+  }
+
+  // Clockwise (-gz) >=180° turn triggers pirouette with spinDir = -1 and strong spinMomentum without boop
+  normalizer.reset();
+  mapper.reset();
+  let cwDir: 1 | -1 | undefined;
+  let peakMom = 0;
+  let sawBoop = false;
+  for (let i = 0; i <= 14; i++) {
+    const t = i * 0.1;
+    const sample = normalizer.normalize(parseDatabotLine(`m${t.toFixed(1)};a2.5;s2.0;f15.0;x35;y30;z${i === 0 ? 0 : -210};`)!, t);
+    const res = mapper.evaluate('yeti', bindings, sample, t);
+    if (res.packet.triggers.includes('pirouette')) cwDir = res.packet.spinDir;
+    if (res.packet.triggers.includes('boop')) sawBoop = true;
+    peakMom = Math.max(peakMom, Math.abs(res.packet.spinMomentum ?? 0));
+  }
+  assert.equal(cwDir, -1);
+  assert.ok(peakMom > 0.6);
+  assert.equal(sawBoop, false);
+});
+
+test('Cryptid ToF Hand Proximity drives 3D fur petting cleanly (open air = 0, palm at 15cm > 0.4)', () => {
+  const normalizer = new DatabotSampleNormalizer();
+  const mapper = new DatabotSensorMapper();
+  const bindings = createDefaultBindingsForScene('yeti');
+  const openRes = mapper.evaluate('yeti', bindings, normalizer.normalize(parseDatabotLine('m0.0;d2400;')!, 0), 0);
+  assert.equal(openRes.packet.values.calm, 0);
+  const nearRes = mapper.evaluate('yeti', bindings, normalizer.normalize(parseDatabotLine('m0.4;d150;')!, 0.4), 0.4);
+  assert.ok((nearRes.packet.values.calm ?? 0) > 0.4);
 });

@@ -32,6 +32,7 @@ import {
 import {
   applyYetiPreset,
   collectRequiredHardwareKeys,
+  collectStreamingHardwareKeys,
   createDefaultBindingsForScene,
   type SensorBinding,
   type YetiDatabotPreset,
@@ -541,17 +542,17 @@ export default function App() {
     };
   }, []);
 
-  // Reconfigure physical Databot sensors automatically when switching scenes or changing bindings
+  // Keep hardware stream synced only if a scene/binding requests an extra key outside the active superset
   useEffect(() => {
     const client = databotClientRef.current;
     if (!client) return;
     const st = client.getState();
-    if (st.mode === 'off' || st.status === 'disconnected') return;
+    if (st.mode === 'off' || st.status !== 'connected') return;
     const bindings = databotBindingsByScene[activeScene] ?? [];
     const requiredKeys = collectRequiredHardwareKeys(bindings);
-    const led = getActiveDatabotLed(activeScene, databotLedSync);
+    const led = getActiveDatabotLed(activeScene, databotLedSyncRef.current);
     void client.reconfigureSensors(requiredKeys, led);
-  }, [activeScene, databotBindingsByScene, databotLedSync, getActiveDatabotLed]);
+  }, [activeScene, databotBindingsByScene, getActiveDatabotLed]);
 
   // Mount persistent universal host-level Voice/Breath engine once (survives all scene switches)
   useEffect(() => {
@@ -648,7 +649,7 @@ export default function App() {
       const client = databotClientRef.current;
       if (!client) return;
       const bindings = databotBindingsRef.current[activeSceneRef.current] ?? [];
-      const keys = collectRequiredHardwareKeys(bindings);
+      const keys = collectStreamingHardwareKeys(bindings);
       const led = getActiveDatabotLed(activeSceneRef.current, databotLedSyncRef.current);
       setDatabotPaused(false);
       void client.connectBluetooth(keys, { showAllDevices, led });
@@ -660,7 +661,7 @@ export default function App() {
     const client = databotClientRef.current;
     if (!client) return;
     const bindings = databotBindingsRef.current[activeSceneRef.current] ?? [];
-    const keys = collectRequiredHardwareKeys(bindings);
+    const keys = collectStreamingHardwareKeys(bindings);
     const led = getActiveDatabotLed(activeSceneRef.current, databotLedSyncRef.current);
     setDatabotPaused(false);
     void client.reconnectBluetooth(keys, led);
