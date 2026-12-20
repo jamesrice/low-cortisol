@@ -331,7 +331,8 @@ export function createVolumetricSkyDome(sharedUniforms) {
             sky = mix(sky, cloudCol, alpha);
           }
         } else {
-          sky = mix(uHazeColor, uHazeColor * 0.55, clamp(-rd.y * 8.0, 0.0, 1.0));
+          vec3 dryHorizonFloor = mix(uHazeColor * 0.78, vec3(0.22, 0.19, 0.12), clamp(-rd.y * 14.0, 0.0, 1.0));
+          sky = dryHorizonFloor;
         }
 
         gl_FragColor = vec4(clamp(sky, vec3(0.0), vec3(8.0)), 1.0);
@@ -349,9 +350,9 @@ export function createVolumetricSkyDome(sharedUniforms) {
 // 3. Distant Mountain Ranges: Soldier Mountains (Camas) & Sawtooth Batholith Crags
 // ============================================================================
 export function createDistantMountainRange(sharedUniforms) {
-  const segX = 260;
-  const segZ = 52;
-  const geo = new THREE.PlaneGeometry(340, 115, segX, segZ);
+  const segX = 300;
+  const segZ = 56;
+  const geo = new THREE.PlaneGeometry(580, 130, segX, segZ);
   geo.rotateX(-Math.PI / 2);
 
   const uniforms = {
@@ -412,8 +413,13 @@ export function createDistantMountainRange(sharedUniforms) {
         vec3 rockCol;
         float snow = 0.0;
 
-        if (uBiome < 0.5) {
-          vec3 sageFoothill = mix(vec3(0.20, 0.24, 0.15), vec3(0.34, 0.29, 0.17), uSeasonWarmth * 0.7);
+        if (uBiome < 0.5 || uBiome > 1.5) {
+          float springMix = step(1.5, uBiome);
+          vec3 sageFoothill = mix(
+            mix(vec3(0.20, 0.24, 0.15), vec3(0.34, 0.29, 0.17), uSeasonWarmth * 0.7),
+            vec3(0.14, 0.25, 0.12),
+            springMix
+          );
           vec3 timberBelt   = vec3(0.08, 0.14, 0.09);
           vec3 alpineTalus  = uGraniteCoolCol * 0.65;
 
@@ -449,22 +455,18 @@ export function createDistantMountainRange(sharedUniforms) {
   });
 
   const mesh = new THREE.Mesh(geo, mat);
-  mesh.position.set(0, -1.2, -132);
+  mesh.position.set(0, -1.6, -138);
   mesh.frustumCulled = false;
 
   function rebuildForSetting(settingId) {
-    if (settingId === 'serenity') {
-      mesh.visible = false;
-      return;
-    }
     mesh.visible = true;
-    uniforms.uBiome.value = settingId === 'sawtooth' ? 1.0 : 0.0;
+    uniforms.uBiome.value = settingId === 'camas' ? 0.0 : settingId === 'sawtooth' ? 1.0 : 2.0;
 
     const pos = geo.attributes.position;
     for (let i = 0; i < pos.count; i++) {
       const lx = pos.getX(i);
       const lz = pos.getZ(i);
-      const depthT = smoothstep(56.0, -52.0, lz);
+      const depthT = smoothstep(64.0, -58.0, lz);
 
       let h = 0;
       if (settingId === 'sawtooth') {
@@ -472,17 +474,17 @@ export function createDistantMountainRange(sharedUniforms) {
         const r2 = 1.0 - Math.abs(fbm2D(lx * 0.068 - 3.7, lz * 0.068 + 0.9, 3));
         const gendarmes = Math.pow(clamp(r1, 0, 1), 2.3) * 32.0 + Math.pow(clamp(r2, 0, 1), 2.1) * 10.5;
         const rangeEnvelope =
-          (0.66 + 0.34 * Math.cos(lx * 0.022)) *
+          (0.66 + 0.34 * Math.cos(lx * 0.018)) *
           smoothstep(0.02, 0.56, depthT) *
           (1.0 - smoothstep(0.88, 1.0, depthT) * 0.35);
-        h = gendarmes * rangeEnvelope + smoothstep(0.0, 0.35, depthT) * 2.4;
+        h = gendarmes * rangeEnvelope + smoothstep(0.0, 0.35, depthT) * 2.8;
       } else {
         const r1 = 1.0 - Math.abs(fbm2D(lx * 0.019 - 0.8, lz * 0.024 + 1.5, 4));
         const rolling = fbm2D(lx * 0.035 + 5.1, lz * 0.035, 3) * 0.5 + 0.5;
         const smokyDome = 7.5 * Math.exp(-((lx + 14.0) * (lx + 14.0)) * 0.00055);
         const envelope =
-          smoothstep(0.04, 0.65, depthT) * (1.0 - smoothstep(0.9, 1.0, depthT) * 0.3);
-        h = (Math.pow(clamp(r1, 0, 1), 1.65) * 19.5 + rolling * 5.6 + smokyDome) * envelope;
+          smoothstep(0.03, 0.62, depthT) * (1.0 - smoothstep(0.9, 1.0, depthT) * 0.3);
+        h = (Math.pow(clamp(r1, 0, 1), 1.65) * 19.5 + rolling * 5.6 + smokyDome) * envelope + smoothstep(0.0, 0.25, depthT) * 2.2;
       }
 
       pos.setY(i, h);
@@ -498,12 +500,37 @@ export function createDistantMountainRange(sharedUniforms) {
 // 4. High-Resolution Terrain & Underwater Cobble/Caustics Mesh
 // ============================================================================
 export function createSceneryTerrain(sharedUniforms) {
-  const SEG = 210;
-  const WIDTH = 86;
-  const DEPTH = 104;
-  const geo = new THREE.PlaneGeometry(WIDTH, DEPTH, SEG, SEG);
+  const SEG = 216;
+  const geo = new THREE.PlaneGeometry(2, 1, SEG, SEG);
   geo.rotateX(-Math.PI / 2);
-  geo.translate(0, 0, -40);
+  // Warp normalized XZ grid (u in [-1,1], rawZ in [-0.5,+0.5]) preserving +Y front-face winding!
+  // Foreground keeps ~0.5m precision while flanks & horizon stretch to x in [-285,+285], z in [-180,+22].
+  {
+    const p = geo.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const u = p.getX(i); // [-1, 1]
+      const v = 0.5 - p.getZ(i); // 0 at near (+0.5) -> 1 at far (-0.5), monotonic in Z!
+      const au = Math.abs(u);
+      const su = u < 0 ? -1 : 1;
+      let wx;
+      if (au <= 0.62) {
+        wx = (u / 0.62) * 36.0;
+      } else {
+        const t = (au - 0.62) / 0.38;
+        wx = su * (36.0 + t * 54.0 + t * t * 195.0);
+      }
+
+      let wz;
+      if (v <= 0.70) {
+        wz = 22.0 - (v / 0.70) * 78.0;
+      } else {
+        const t = (v - 0.70) / 0.30;
+        wz = -56.0 - (t * 36.0 + t * t * 88.0);
+      }
+      p.setXYZ(i, wx, 0, wz);
+    }
+    p.needsUpdate = true;
+  }
 
   const uniforms = {
     ...sharedUniforms,
@@ -611,9 +638,12 @@ export function createSceneryTerrain(sharedUniforms) {
           albedo *= mix(1.0, 0.38, clamp(wetness, 0.0, 1.0));
           specMask = wetness * 0.65;
         } else {
-          float farBlend = smoothstep(-7.0, -16.0, vWorldPos.z);
+          float farBlend = smoothstep(-14.0, -38.0, vWorldPos.z);
           vec3 deepRoot = uGrassRootCol;
-          vec3 lushCanopy = mix(uGrassRootCol, uGrassTipCol, 0.42) * (0.90 + gust * 0.24);
+          vec3 lushCanopy = mix(uGrassRootCol, uGrassTipCol, 0.44) * (0.90 + gust * 0.24);
+          // Distant drifts of wild indigo-violet Camas lilies (Camassia quamash) in damp June swales (not water!)
+          float camasDrift = smoothstep(0.32, 0.72, fbm2(vWorldPos.xz * 0.085 + vec2(3.1, -1.7))) * smoothstep(-22.0, -48.0, vWorldPos.z) * (1.0 - smoothstep(-75.0, -110.0, vWorldPos.z));
+          lushCanopy = mix(lushCanopy, vec3(0.22, 0.25, 0.56), camasDrift * 0.34);
           albedo = mix(deepRoot, lushCanopy, farBlend);
         }
 

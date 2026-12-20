@@ -25,13 +25,17 @@ import {
   triggerStoneSkip,
 } from '../public/scenery/sceneryLogic.js';
 
-test('SCENERY_SETTINGS defines Camas Prairie, Sawtooth River, and Coastal Bluff landscapes', () => {
+test('SCENERY_SETTINGS defines Camas Prairie, Sawtooth River, and Camas Spring landscapes with zero lakes in Camas County', () => {
   assert.deepEqual(SETTING_IDS, ['camas', 'sawtooth', 'serenity']);
   assert.equal(SCENERY_SETTINGS.camas.label, 'Camas Prairie');
+  assert.equal(SCENERY_SETTINGS.camas.hasRiver, false);
+  assert.equal(SCENERY_SETTINGS.camas.hasOcean, false);
   assert.equal(SCENERY_SETTINGS.sawtooth.label, 'Sawtooth River');
   assert.equal(SCENERY_SETTINGS.sawtooth.hasRiver, true);
   assert.equal(SCENERY_SETTINGS.sawtooth.hasPines, true);
-  assert.equal(SCENERY_SETTINGS.serenity.hasOcean, true);
+  assert.equal(SCENERY_SETTINGS.serenity.label, 'Camas Spring');
+  assert.equal(SCENERY_SETTINGS.serenity.hasRiver, false);
+  assert.equal(SCENERY_SETTINGS.serenity.hasOcean, false);
 });
 
 test('sampleTerrainHeight carves Sawtooth river channel below waterLevel and raises pine banks above', () => {

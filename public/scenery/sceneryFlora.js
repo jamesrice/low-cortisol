@@ -549,8 +549,11 @@ export function createPrairieFloraSystem(sharedUniforms) {
           vec3 mistyTip  = uGrassTipCol;
           baseAlbedo = mix(deepRoot, lushBlade, smoothstep(0.08, 0.60, vUv.y));
           baseAlbedo = mix(baseAlbedo, mistyTip, smoothstep(0.62, 1.0, vUv.y) * (0.55 + vSeed * 0.35));
-          if (vSeed > 0.976 && vUv.y > 0.78) {
-            baseAlbedo = mix(baseAlbedo, vec3(0.88, 0.82, 0.52), 0.72);
+          // Authentic Camas County June wild Camassia quamash indigo-violet star blooms + golden mule's-ears
+          if (vSeed > 0.89 && vUv.y > 0.64) {
+            baseAlbedo = mix(baseAlbedo, vec3(0.32, 0.38, 0.96), smoothstep(0.64, 0.84, vUv.y) * 0.92);
+          } else if (vSeed < 0.018 && vUv.y > 0.74) {
+            baseAlbedo = mix(baseAlbedo, vec3(0.92, 0.78, 0.24), 0.82);
           }
           translucency = 0.48;
         }
@@ -615,8 +618,8 @@ export function createPrairieFloraSystem(sharedUniforms) {
       let z;
       let spreadX;
       if (settingId === 'serenity') {
-        z = 7.0 - Math.pow(u, 1.25) * 23.5;
-        spreadX = lerp(11.5, 25.0, Math.pow(u, 0.75));
+        z = 7.6 - Math.pow(u, 1.28) * 44.0;
+        spreadX = lerp(11.5, 34.0, Math.pow(u, 0.72));
       } else if (settingId === 'sawtooth') {
         z = 8.2 - Math.pow(u, 1.25) * 38.0;
         spreadX = lerp(12.0, 26.0, Math.pow(u, 0.78));
@@ -642,7 +645,7 @@ export function createPrairieFloraSystem(sharedUniforms) {
         }
         if (insideRock) continue;
       } else if (settingId === 'serenity') {
-        if (y < preset.waterLevel + 0.30) continue;
+        // Dryland spring prairie — no water clipping
       }
 
       const norm = sampleTerrainNormal(settingId, x, z);

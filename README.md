@@ -33,7 +33,7 @@ An experimental playground for multi-modal input combining **WebGPU**, **Three.j
 
 12. **Bonfire** (`?demo=bonfire`) — Volumetric 3D living hearth across four nocturnal settings (`Pine Forest`, `Moonlit Beach`, `Alpine Ridge`, `Rain Shelter`) with breath-oxygenated coals, rising ember drift, tap-to-settle log spark showers, and procedural wood crackle audio.
 
-13. **Scenery** (`?demo=scenery`, optional `&setting=camas|sawtooth|serenity`) — Photorealistic landscapes across **Camas Prairie** (90k wind-swept bearded wheat stalks & Soldier Mountains in Camas County, Idaho), **Sawtooth River** (freestone snowmelt river, Ponderosa/Spruce conifers & batholith granite boulders), and **Coastal Bluff** (sunlit storm-break sea), featuring two-hand stalk parting, stone skipping, Chinook breath gusts, spatial meadowlark/river soundscapes, and an optional `?debug=1` 68-parameter live Visual Tuner.
+13. **Scenery** (`?demo=scenery`, optional `&setting=camas|sawtooth|serenity`) — Photorealistic Idaho landscapes across **Camas Prairie** (90k wind-swept harvest-gold bearded wheat stalks & Soldier Mountains in Camas County, Idaho), **Sawtooth River** (freestone snowmelt river, Ponderosa/Spruce conifers & batholith granite boulders), and **Camas Spring** (June emerald prairie & wild blue *Camassia quamash* blooms beneath storm-break sunbeams), featuring two-hand stalk parting, river stone skipping, Chinook breath gusts, spatial meadowlark/river soundscapes, and an optional `?debug=1` 68-parameter live Visual Tuner.
 
 ---
 

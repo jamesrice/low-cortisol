@@ -60,21 +60,21 @@ export const SCENERY_SETTINGS = Object.freeze({
   }),
   serenity: Object.freeze({
     id: 'serenity',
-    label: 'Coastal Bluff',
-    subtitle: 'Misty Meadow Headland · Storm Break & Sea Shimmer',
-    phrase: 'Coastal Bluff · Sweeping emerald meadow gusts & sunlit sea horizon',
+    label: 'Camas Spring',
+    subtitle: 'Camas County in June · Emerald Prairie, Wild Blue Camas & Storm Sunbeams',
+    phrase: 'Camas Spring · Lush June prairie & wild blue camas blooms beneath breaking storm light',
     defaultWind: 0.76,
     defaultSun: 0.20,
     defaultClouds: 0.78,
     defaultWarmth: 0.34,
-    waterLevel: -1.75,
+    waterLevel: -99.0,
     hasRiver: false,
-    hasOcean: true,
+    hasOcean: false,
     hasPines: false,
     bladeCount: 90000,
-    camBasePos: Object.freeze({ x: -0.35, y: 3.55, z: 7.6 }),
-    camLookAt: Object.freeze({ x: 0.35, y: 0.55, z: -24.0 }),
-    fogColor: 0x435362,
+    camBasePos: Object.freeze({ x: -0.35, y: 3.15, z: 7.8 }),
+    camLookAt: Object.freeze({ x: 0.25, y: 1.05, z: -24.0 }),
+    fogColor: 0x4b5a58,
   }),
 });
 
@@ -152,35 +152,39 @@ export function sampleTerrainHeight(settingId, x, z) {
 
     // Gentle point-bar gravel transition rising into pine & granite canyon banks
     const bankBlend = smoothstep(0.68, 1.42, bankNorm);
-    const outerRise = Math.pow(Math.max(0, dist - halfWidth * 0.95), 1.24) * 0.19;
+    const outerDist = Math.min(48.0, Math.max(0, dist - halfWidth * 0.95));
+    const outerRise = Math.pow(outerDist, 1.18) * 0.18;
     const microUndulation =
       fbm2D(x * 0.085 + 4.2, z * 0.085 - 1.7, 4) * 0.85 +
       fbm2D(x * 0.32, z * 0.32, 2) * 0.12;
 
     const bankHeight = 0.06 + outerRise + microUndulation * smoothstep(0.75, 1.6, bankNorm);
     // Subtle valley floor rise toward the distant Sawtooth foothills
-    const valleySlope = smoothstep(-10, -85, z) * 2.1;
+    const valleySlope = smoothstep(-10, -125, z) * 3.4;
     return lerp(bedDepth, bankHeight, bankBlend) + valleySlope * smoothstep(0.55, 1.35, bankNorm);
   }
 
   if (settingId === 'serenity') {
-    // Rolling emerald coastal headland mounds dropping to sunlit ocean behind z = -14.5 (serenity.mp4 silhouette)
+    // June Camas Prairie — Endless rolling emerald hills & wild camas swales rising to Soldier Mtns (zero lakes)
     const knollRight =
-      1.75 * Math.exp(-((x - 4.2) * (x - 4.2) * 0.052 + (z - 1.4) * (z - 1.4) * 0.055));
+      1.68 * Math.exp(-((x - 4.2) * (x - 4.2) * 0.042 + (z - 1.4) * (z - 1.4) * 0.045));
     const knollLeft =
-      1.58 * Math.exp(-((x + 4.4) * (x + 4.4) * 0.048 + (z + 3.8) * (z + 3.8) * 0.046));
+      1.54 * Math.exp(-((x + 4.6) * (x + 4.6) * 0.038 + (z + 4.2) * (z + 4.2) * 0.038));
     const midMound =
-      1.28 * Math.exp(-((x - 1.8) * (x - 1.8) * 0.036 + (z + 9.2) * (z + 9.2) * 0.042));
+      1.78 * Math.exp(-((x - 2.2) * (x - 2.2) * 0.020 + (z + 14.5) * (z + 14.5) * 0.022));
+    const farBench =
+      2.20 * Math.exp(-((x + 6.4) * (x + 6.4) * 0.011 + (z + 31.0) * (z + 31.0) * 0.012));
     const rolling =
-      Math.sin(x * 0.19 + z * 0.14) * 0.42 +
-      Math.cos(x * 0.11 - z * 0.16) * 0.36 +
-      fbm2D(x * 0.085, z * 0.085, 4) * 0.72;
+      Math.sin(x * 0.135 + z * 0.105) * 0.72 +
+      Math.cos(x * 0.078 - z * 0.118) * 0.62 +
+      fbm2D(x * 0.062, z * 0.062, 4) * 1.15;
 
-    const coastalBluffDrop = smoothstep(-10.5, -20.5, z) * 4.8;
-    return -0.35 + knollRight + knollLeft + midMound + rolling - coastalBluffDrop;
+    const basinFlatten = 1.0 - smoothstep(-40, -82, z) * 0.42;
+    const foothillApron = smoothstep(-62, -140, z) * 4.4;
+    return (-0.42 + knollRight + knollLeft + midMound + farBench + rolling) * basinFlatten + foothillApron;
   }
 
-  // Default: 'camas' — Rolling High Prairie Wheat Hills of Camas County, Idaho
+  // Default: 'camas' — Rolling High Prairie Wheat Hills of Camas County, Idaho (dryland basin, zero lakes)
   const fgRightHill =
     1.72 * Math.exp(-((x - 4.8) * (x - 4.8) * 0.036 + (z - 0.8) * (z - 0.8) * 0.042));
   const fgLeftHill =
@@ -190,16 +194,17 @@ export function sampleTerrainHeight(settingId, x, z) {
   const farBench =
     2.45 * Math.exp(-((x + 5.8) * (x + 5.8) * 0.011 + (z + 30.0) * (z + 30.0) * 0.012));
 
-  // Sweeping Palouse/Camas loess prairie swells
+  // Sweeping Camas Prairie loess swells
   const prairieSwell =
     Math.sin(x * 0.125 + z * 0.095) * 0.88 +
     Math.cos(x * 0.072 - z * 0.115 + 0.7) * 0.74 +
     fbm2D(x * 0.058 + 2.1, z * 0.058 - 3.4, 4) * 1.25 +
     fbm2D(x * 0.22, z * 0.22, 2) * 0.09;
 
-  // High-basin gentle flatten before the Soldier Mountain foothills
+  // High-basin gentle flatten before rising seamlessly into the Soldier Mountain foothills
   const basinFlatten = 1.0 - smoothstep(-38, -78, z) * 0.45;
-  return (-0.52 + fgRightHill + fgLeftHill + midBench + farBench + prairieSwell) * basinFlatten;
+  const foothillApron = smoothstep(-62, -140, z) * 4.5;
+  return (-0.52 + fgRightHill + fgLeftHill + midBench + farBench + prairieSwell) * basinFlatten + foothillApron;
 }
 
 export function sampleTerrainNormal(settingId, x, z, eps = 0.22) {

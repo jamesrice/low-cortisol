@@ -405,13 +405,13 @@ export function createSceneryAudio() {
       }
     }
 
-    // Coastal Bluff ocean swell envelope (~9s period surf wash)
-    const swellWave = 0.5 + 0.5 * Math.sin(t * 0.68);
-    oceanSurfFilter.frequency.setTargetAtTime(210 + swellWave * 280 + wind * 90, now, 0.14);
+    // Distant high-prairie Soldier Mountain storm-breeze rumble (zero ocean surf)
+    const swellWave = 0.5 + 0.5 * Math.sin(t * 0.42);
+    oceanSurfFilter.frequency.setTargetAtTime(145 + swellWave * 110 + wind * 65, now, 0.18);
     oceanSurfGain.gain.setTargetAtTime(
-      isSerenity ? 0.048 + swellWave * 0.052 + state.waterTouchIntensity * 0.04 : 0.0,
+      isSerenity ? 0.022 + swellWave * 0.024 : 0.0,
       now,
-      0.18
+      0.22
     );
   }
 
