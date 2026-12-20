@@ -126,7 +126,8 @@ export default function App() {
       activeScene === 'telomere' ||
       activeScene === 'eagle' ||
       activeScene === 'mirror' ||
-      activeScene === 'bonfire'
+      activeScene === 'bonfire' ||
+      activeScene === 'scenery'
       ? null
       : (getSceneById(activeScene).liveDemoParam ?? 'moss')
   );
@@ -296,7 +297,8 @@ export default function App() {
         next === 'telomere' ||
         next === 'eagle' ||
         next === 'mirror' ||
-        next === 'bonfire'
+        next === 'bonfire' ||
+        next === 'scenery'
       ) {
         // Explicitly release outgoing iframe hardware tracks before unmount so incoming scene can claim them cleanly
         remoteIframeRef.current?.contentWindow?.postMessage(
@@ -804,7 +806,13 @@ export default function App() {
       activeScene === 'mirror'
     ) {
       body.classList.add('theme-cyan');
-    } else if (activeScene === 'dog' || activeScene === 'rocky' || activeScene === 'stephenson' || activeScene === 'bonfire') {
+    } else if (
+      activeScene === 'dog' ||
+      activeScene === 'rocky' ||
+      activeScene === 'stephenson' ||
+      activeScene === 'bonfire' ||
+      activeScene === 'scenery'
+    ) {
       body.classList.add('theme-amber');
     } else if (activeScene === 'film') {
       body.classList.add('theme-spectrum');
@@ -1476,6 +1484,7 @@ export default function App() {
   const isEagleScene = activeScene === 'eagle';
   const isMirrorScene = activeScene === 'mirror';
   const isBonfireScene = activeScene === 'bonfire';
+  const isSceneryScene = activeScene === 'scenery';
   const isStandaloneIframeScene =
     isRockyScene ||
     isYetiScene ||
@@ -1483,7 +1492,8 @@ export default function App() {
     isTelomereScene ||
     isEagleScene ||
     isMirrorScene ||
-    isBonfireScene;
+    isBonfireScene ||
+    isSceneryScene;
 
   const databotConnected = databotClientState.status === 'connected';
   const databotStreaming = databotConnected && !databotPaused;
@@ -1716,51 +1726,68 @@ export default function App() {
           <iframe
             ref={remoteIframeRef}
             key={
-              isBonfireScene
-                ? 'low-cortisol-bonfire'
-                : isMirrorScene
-                  ? 'low-cortisol-mirror'
-                  : isYetiScene
-                    ? 'low-cortisol-yeti'
-                    : isStephensonScene
-                      ? 'low-cortisol-stephenson'
-                      : isTelomereScene
-                        ? 'low-cortisol-telomere'
-                        : isEagleScene
-                          ? 'low-cortisol-eagle'
-                          : 'low-cortisol-rocky'
+              isSceneryScene
+                ? 'low-cortisol-scenery'
+                : isBonfireScene
+                  ? 'low-cortisol-bonfire'
+                  : isMirrorScene
+                    ? 'low-cortisol-mirror'
+                    : isYetiScene
+                      ? 'low-cortisol-yeti'
+                      : isStephensonScene
+                        ? 'low-cortisol-stephenson'
+                        : isTelomereScene
+                          ? 'low-cortisol-telomere'
+                          : isEagleScene
+                            ? 'low-cortisol-eagle'
+                            : 'low-cortisol-rocky'
             }
             title={
-              isBonfireScene
-                ? 'Bonfire — Low Cortisol'
-                : isMirrorScene
-                  ? 'Fogged Mirror — Low Cortisol'
-                  : isYetiScene
-                    ? 'Cryptid — Low Cortisol'
-                    : isStephensonScene
-                      ? 'Stephenson Bot — Low Cortisol'
-                      : isTelomereScene
-                        ? 'Telomere — Low Cortisol'
-                        : isEagleScene
-                          ? 'Winter Eagle — Low Cortisol'
-                          : 'Rocky — Low Cortisol'
+              isSceneryScene
+                ? 'Scenery — Low Cortisol'
+                : isBonfireScene
+                  ? 'Bonfire — Low Cortisol'
+                  : isMirrorScene
+                    ? 'Fogged Mirror — Low Cortisol'
+                    : isYetiScene
+                      ? 'Cryptid — Low Cortisol'
+                      : isStephensonScene
+                        ? 'Stephenson Bot — Low Cortisol'
+                        : isTelomereScene
+                          ? 'Telomere — Low Cortisol'
+                          : isEagleScene
+                            ? 'Winter Eagle — Low Cortisol'
+                            : 'Rocky — Low Cortisol'
             }
             src={
-              isBonfireScene
-                ? '/bonfire/index.html'
-                : isMirrorScene
-                  ? vcamClean
-                    ? '/mirror/index.html?vcam=1'
-                    : '/mirror/index.html'
-                  : isYetiScene
-                    ? '/yeti/index.html'
-                    : isStephensonScene
-                      ? '/stephenson/index.html'
-                      : isTelomereScene
-                        ? '/telomere/index.html'
-                        : isEagleScene
-                          ? '/eagle/index.html'
-                          : '/rocky/index.html'
+              isSceneryScene
+                ? (() => {
+                    const incoming = new URLSearchParams(window.location.search);
+                    const out = new URLSearchParams();
+                    if (vcamClean) out.set('vcam', '1');
+                    if (incoming.has('debug')) out.set('debug', incoming.get('debug') || '1');
+                    const setting = incoming.get('setting');
+                    if (setting && /^(camas|sawtooth|serenity)$/i.test(setting)) {
+                      out.set('setting', setting.toLowerCase());
+                    }
+                    const qs = out.toString();
+                    return qs ? `/scenery/index.html?${qs}` : '/scenery/index.html';
+                  })()
+                : isBonfireScene
+                  ? '/bonfire/index.html'
+                  : isMirrorScene
+                    ? vcamClean
+                      ? '/mirror/index.html?vcam=1'
+                      : '/mirror/index.html'
+                    : isYetiScene
+                      ? '/yeti/index.html'
+                      : isStephensonScene
+                        ? '/stephenson/index.html'
+                        : isTelomereScene
+                          ? '/telomere/index.html'
+                          : isEagleScene
+                            ? '/eagle/index.html'
+                            : '/rocky/index.html'
             }
             onLoad={() => {
               revealSceneVeilSoon(180);
@@ -1770,19 +1797,21 @@ export default function App() {
               );
             }}
             className={`fixed inset-0 w-full h-full border-0 ${
-              isBonfireScene
-                ? 'bg-[#080a0f]'
-                : isMirrorScene
-                  ? 'bg-[#080d14]'
-                  : isYetiScene
-                    ? 'bg-[#0c1118]'
-                    : isStephensonScene
-                      ? 'bg-[#0f0d0c]'
-                      : isTelomereScene
-                        ? 'bg-[#040913]'
-                        : isEagleScene
-                          ? 'bg-[#6e7e8a]'
-                          : 'bg-[#131110]'
+              isSceneryScene
+                ? 'bg-[#0c1012]'
+                : isBonfireScene
+                  ? 'bg-[#080a0f]'
+                  : isMirrorScene
+                    ? 'bg-[#080d14]'
+                    : isYetiScene
+                      ? 'bg-[#0c1118]'
+                      : isStephensonScene
+                        ? 'bg-[#0f0d0c]'
+                        : isTelomereScene
+                          ? 'bg-[#040913]'
+                          : isEagleScene
+                            ? 'bg-[#6e7e8a]'
+                            : 'bg-[#131110]'
             }`}
             allow="camera; microphone; autoplay"
           />

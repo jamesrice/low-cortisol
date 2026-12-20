@@ -10,7 +10,8 @@ export type LowCortisolSceneId =
   | 'telomere'
   | 'eagle'
   | 'mirror'
-  | 'bonfire';
+  | 'bonfire'
+  | 'scenery';
 
 export type MotionTrackerStrategy = 'arc-custom' | 'engine-default' | 'standalone-hands';
 
@@ -222,6 +223,21 @@ export const LOW_CORTISOL_SCENES: ReadonlyArray<SceneDescriptor> = [
       foregroundOffsetY: -4,
     },
   },
+  {
+    id: 'scenery',
+    name: 'Scenery',
+    subtitle: 'Camas County wheat prairie & Sawtooth river',
+    motionTracker: 'standalone-hands',
+    gallery: {
+      backdropSrc: '/gallery/scenery-backdrop.webp',
+      foregroundSrc: '/gallery/scenery-foreground.webp',
+      atmosphereGlow: 'rgba(232, 196, 104, 0.24)',
+      atmosphereSecondary: 'rgba(42, 86, 68, 0.28)',
+      accent: '#e8c468',
+      foregroundScale: 1.08,
+      foregroundOffsetY: -2,
+    },
+  },
 ];
 
 export function getSceneById(id: LowCortisolSceneId): SceneDescriptor {
@@ -314,6 +330,19 @@ export function resolveSceneFromQuery(param: string | null | undefined): LowCort
     normalized === 'yule'
   ) {
     return 'bonfire';
+  }
+  if (
+    normalized === 'scenery' ||
+    normalized === 'serenity' ||
+    normalized === 'camas' ||
+    normalized === 'prairie' ||
+    normalized === 'wheat' ||
+    normalized === 'sawtooth' ||
+    normalized === 'idaho' ||
+    normalized === 'river' ||
+    normalized === 'landscape'
+  ) {
+    return 'scenery';
   }
   return 'moss';
 }

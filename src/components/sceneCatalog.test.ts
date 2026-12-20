@@ -12,9 +12,23 @@ import {
   wrapGalleryOffset,
 } from './sceneCatalog';
 
-test('LOW_CORTISOL_SCENES puts Moss & Pappus first and includes all twelve scenes', () => {
+test('LOW_CORTISOL_SCENES puts Moss & Pappus first and includes all thirteen scenes', () => {
   const ids = LOW_CORTISOL_SCENES.map((s) => s.id);
-  assert.deepEqual(ids, ['moss', 'snow', 'dog', 'film', 'arc', 'rocky', 'yeti', 'stephenson', 'telomere', 'eagle', 'mirror', 'bonfire']);
+  assert.deepEqual(ids, [
+    'moss',
+    'snow',
+    'dog',
+    'film',
+    'arc',
+    'rocky',
+    'yeti',
+    'stephenson',
+    'telomere',
+    'eagle',
+    'mirror',
+    'bonfire',
+    'scenery',
+  ]);
   assert.equal(getSceneById('moss').name, 'Moss & Pappus');
   assert.equal(getSceneById('arc').name, 'Arc String');
   assert.equal(getSceneById('rocky').name, 'Rocky');
@@ -24,6 +38,7 @@ test('LOW_CORTISOL_SCENES puts Moss & Pappus first and includes all twelve scene
   assert.equal(getSceneById('eagle').name, 'Winter Eagle');
   assert.equal(getSceneById('mirror').name, 'Fogged Mirror');
   assert.equal(getSceneById('bonfire').name, 'Bonfire');
+  assert.equal(getSceneById('scenery').name, 'Scenery');
 });
 
 test('getNextSceneIndex wraps cleanly in both directions for keyboard listbox navigation', () => {
@@ -61,6 +76,11 @@ test('resolveSceneFromQuery maps URL aliases cleanly and defaults to moss', () =
   assert.equal(resolveSceneFromQuery('campfire'), 'bonfire');
   assert.equal(resolveSceneFromQuery('hearth'), 'bonfire');
   assert.equal(resolveSceneFromQuery('flames'), 'bonfire');
+  assert.equal(resolveSceneFromQuery('scenery'), 'scenery');
+  assert.equal(resolveSceneFromQuery('serenity'), 'scenery');
+  assert.equal(resolveSceneFromQuery('camas'), 'scenery');
+  assert.equal(resolveSceneFromQuery('sawtooth'), 'scenery');
+  assert.equal(resolveSceneFromQuery('idaho'), 'scenery');
   assert.equal(resolveSceneFromQuery(null), 'moss');
 });
 

@@ -92,6 +92,16 @@ test('every standalone 3D scene wires lazy webcam hand tracking, #btn-hands, lc:
   assert.ok(bonfireMain.includes('lc:stop-sensors'), 'public/bonfire/main.js must handle lc:stop-sensors teardown');
   assert.ok(bonfireMain.includes('sensors.stopAll()'), 'public/bonfire/main.js must stop camera & mic tracks cleanly');
 
+  const sceneryHtml = fs.readFileSync(path.join(root, 'public', 'scenery', 'index.html'), 'utf8');
+  const sceneryMain = fs.readFileSync(path.join(root, 'public', 'scenery', 'main.js'), 'utf8');
+  assert.ok(sceneryHtml.includes('id="btn-hands"'), 'public/scenery/index.html must include #btn-hands toggle');
+  assert.ok(sceneryHtml.includes('id="btn-mic"'), 'public/scenery/index.html must include #btn-mic toggle');
+  assert.ok(sceneryHtml.includes('id="btn-audio"'), 'public/scenery/index.html must include #btn-audio toggle');
+  assert.ok(sceneryHtml.includes('id="hand-overlay"'), 'public/scenery/index.html must include #hand-overlay canvas');
+  assert.ok(!sceneryHtml.includes('sceneryDebugPanel.js'), 'public/scenery/index.html must not statically load debug panel');
+  assert.ok(sceneryMain.includes('lc:stop-sensors'), 'public/scenery/main.js must handle lc:stop-sensors teardown');
+  assert.ok(sceneryMain.includes('sensors.stopAll()'), 'public/scenery/main.js must stop camera & mic tracks cleanly');
+
   const appTsx = fs.readFileSync(path.join(root, 'src/App.tsx'), 'utf8');
   assert.ok(
     appTsx.includes('allow="camera; microphone; autoplay"'),

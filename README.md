@@ -3,11 +3,11 @@
 **Author:** James Rice  
 **Live:** [cortisol.backlands.com](https://cortisol.backlands.com/)
 
-An experimental playground for multi-modal input combining **WebGPU**, **Three.js**, **TSL (Three Shading Language)**, **Canvas2D**, and **procedural Web Audio** across **12 interactive scenes**—launched from a floating 3-layer parallax **Scene Gallery** and controlled seamlessly with **[DATABOT](https://databot.us.com)** physical sensors (BLE), **Webcam** hand tracking, **Voice & Breath** microphone DSP, and **Touch / Mouse**.
+An experimental playground for multi-modal input combining **WebGPU**, **Three.js**, **TSL (Three Shading Language)**, **Canvas2D**, and **procedural Web Audio** across **13 interactive scenes**—launched from a floating 3-layer parallax **Scene Gallery** and controlled seamlessly with **[DATABOT](https://databot.us.com)** physical sensors (BLE), **Webcam** hand tracking, **Voice & Breath** microphone DSP, and **Touch / Mouse**.
 
 ---
 
-## Interactive Scenes (12)
+## Interactive Scenes (13)
 
 1. **Moss & Pappus** *(default, `?demo=moss`)* — Macro-focused gnarled forest tree covered in 32k–145k GPU-simulated moss cushion fronds, swaying sporophytes, rising optical-bokeh spores, and sculpted 3D dandelion pappus parachutes floating in woodland sunbeams, with dipole air wakes and serene `Drift Blooms`.
 
@@ -33,14 +33,16 @@ An experimental playground for multi-modal input combining **WebGPU**, **Three.j
 
 12. **Bonfire** (`?demo=bonfire`) — Volumetric 3D living hearth across four nocturnal settings (`Pine Forest`, `Moonlit Beach`, `Alpine Ridge`, `Rain Shelter`) with breath-oxygenated coals, rising ember drift, tap-to-settle log spark showers, and procedural wood crackle audio.
 
+13. **Scenery** (`?demo=scenery`, optional `&setting=camas|sawtooth|serenity`) — Photorealistic landscapes across **Camas Prairie** (90k wind-swept bearded wheat stalks & Soldier Mountains in Camas County, Idaho), **Sawtooth River** (freestone snowmelt river, Ponderosa/Spruce conifers & batholith granite boulders), and **Coastal Bluff** (sunlit storm-break sea), featuring two-hand stalk parting, stone skipping, Chinook breath gusts, spatial meadowlark/river soundscapes, and an optional `?debug=1` 68-parameter live Visual Tuner.
+
 ---
 
 ## Universal Multi-Modal Controls & DATABOT Integration
 
 Low Cortisol uses a symmetric two-anchor glass HUD that keeps the center stage clear and **persists all active inputs and audio state seamlessly across scene switches**:
 
-- **Top-Left Bar (`Explore · Scene Picker · Options · Audio Output`)**: Return to the floating 3-layer gallery, jump between all 12 scenes, open scene-specific `Options`, or toggle **universal Audio Output** on/off (separate from microphone input).
-- **Top-Right Hub (`Controls → Databot | Webcam | Voice`)**: One persistent input drawer shared across all 12 scenes (staying open alongside `Options` on wide desktops, mutually exclusive on smaller screens, `Esc` to close).
+- **Top-Left Bar (`Explore · Scene Picker · Options · Audio Output`)**: Return to the floating 3-layer gallery, jump between all 13 scenes, open scene-specific `Options`, or toggle **universal Audio Output** on/off (separate from microphone input).
+- **Top-Right Hub (`Controls → Databot | Webcam | Voice`)**: One persistent input drawer shared across all 13 scenes (staying open alongside `Options` on wide desktops, mutually exclusive on smaller screens, `Esc` to close).
 
 ### [DATABOT](https://databot.us.com) V2 / V3 BLE Sensor Input
 Pair a physical **Databot 2.0 or V3** wirelessly over Web Bluetooth (`Chrome` / `Edge` on desktop or Android, GATT service `0000ffe0-...`)—or click **Simulate** in any browser to test live virtual signals without hardware:
@@ -51,12 +53,12 @@ Pair a physical **Databot 2.0 or V3** wirelessly over Web Bluetooth (`Chrome` / 
   - *Light & Optics*: `Ambient Light (logarithmic lux)`
   - *Air, Breath & Warmth*: `Breath CO₂`, `Breath Humidity`, `Air VOC`, `Barometric Lift`, `External Temp Probe`
 - **Databot Home Position Polarity**: Hold flat, face-up with the Databot logo closest to your wrist—banking right (`+Roll`) steers/looks right, tipping nose up (`+Pitch`) looks up or climbs, and pulling your hand away from the ToF laser releases cleanly to open air.
-- **Curated Scene Presets & Live Patchbay**: Every one of the 12 scenes ships with a tailored default sensor preset (e.g., *Held Wings* on Winter Eagle, *Gentle Presence* on Cryptid, *Breath & Hearth* on Bonfire, *Living Condensation* on Fogged Mirror, *Cryo-EM Probe* on Telomere, *Electric Theremin* on Arc String), live readouts, **Zero to Room** baseline calibration, per-link `Influence` / `Calm Smoothing` / `Invert` tuning, and optional **Databot LED** scene-color sync.
+- **Curated Scene Presets & Live Patchbay**: Every one of the 13 scenes ships with a tailored default sensor preset (e.g., *Idaho Field Station* on Scenery, *Held Wings* on Winter Eagle, *Gentle Presence* on Cryptid, *Breath & Hearth* on Bonfire, *Living Condensation* on Fogged Mirror, *Cryo-EM Probe* on Telomere, *Electric Theremin* on Arc String), live readouts, **Zero to Room** baseline calibration, per-link `Influence` / `Calm Smoothing` / `Invert` tuning, and optional **Databot LED** scene-color sync.
 - **Dual Firmware Support**: Auto-detects Databot V3 (`g`, `BP` battery %, `\r\n` framing) and Databot 2.0 (`m/s²`, `B` battery %, `m<time>;` framing) seamlessly.
 
 ### Universal Webcam & Voice / Breath Input
 - **Webcam (`@mediapipe/tasks-vision`)**: Lazy-loaded on demand and preserved across scene switches with context-aware gestures per scene (and Arc String’s `Camera Backdrop` and `Hand Overlay` modes centralized inside the `Webcam` tab).
-- **Voice & Breath (`src/audio/voiceInput.ts`)**: Persistent host-level microphone DSP sensing breath energy, voice loudness, spectral brightness, and soft puffs across all 12 scenes—stoking Bonfire coals, steaming Fogged Mirror, swirling Moss & Snow, strumming Arc String, soothing Cryptid, and riding Winter Eagle thermals.
+- **Voice & Breath (`src/audio/voiceInput.ts`)**: Persistent host-level microphone DSP sensing breath energy, voice loudness, spectral brightness, and soft puffs across all 13 scenes—rolling Chinook wheat gusts in Scenery, stoking Bonfire coals, steaming Fogged Mirror, swirling Moss & Snow, strumming Arc String, soothing Cryptid, and riding Winter Eagle thermals.
 - **Touch & Mouse**: Always active with multi-touch drag, pinch-to-zoom, and keyboard shortcuts (`Arrow` keys in gallery, `Esc` to close drawers, `Shift+V` clean VCam mode).
 
 ---
@@ -75,7 +77,7 @@ npm run dev
 
 Open the local URL printed by Vite (default `http://localhost:5173/`):
 - **Gallery (home):** `/`
-- **Direct scene URLs:** `/?demo=moss`, `snow`, `dog`, `film`, `arc`, `rocky`, `cryptid` (or `yeti`/`bigfoot`), `stephenson`, `telomere`, `eagle`, `mirror`, `bonfire`
+- **Direct scene URLs:** `/?demo=moss`, `snow`, `dog`, `film`, `arc`, `rocky`, `cryptid` (or `yeti`/`bigfoot`), `stephenson`, `telomere`, `eagle`, `mirror`, `bonfire`, `scenery` (or `camas`/`sawtooth`/`serenity`)
 
 ### Supported WebGPU URL Flags
 Runtime flags on the top-level URL are forwarded automatically to the embedded WebGPU engine:
@@ -120,7 +122,7 @@ Runtime flags on the top-level URL are forwarded automatically to the embedded W
 │   ├── databot/
 │   │   ├── databotProtocol.ts               # Databot V2/V3 GATT UUIDs, packet framer, IMU & sensor normalizer
 │   │   ├── databotClient.ts                 # Persistent Web Bluetooth client & Virtual Databot Simulator
-│   │   ├── sceneBindings.ts                 # Curated sensor presets & behavior targets for all 12 scenes
+│   │   ├── sceneBindings.ts                 # Curated sensor presets & behavior targets for all 13 scenes
 │   │   ├── sensorMapper.ts                  # Room Zero calibration, smoothing & debounced trigger engine
 │   │   └── databot.test.ts                  # Protocol, Home Position polarity, ToF & mapper unit tests
 │   ├── audio/
@@ -138,9 +140,9 @@ Runtime flags on the top-level URL are forwarded automatically to the embedded W
 │       ├── HudOverlay.tsx                   # Arc String left bar, Options drawer & hints
 │       ├── ControlsPanel.tsx                # Right-anchored universal Controls hub (Databot/Webcam/Voice)
 │       ├── DatabotPanel.tsx                 # Databot BLE/Simulator connection & sensor patchbay UI
-│       └── sceneCatalog.ts                  # 12-scene catalog, ?demo= aliases & gallery themes
+│       └── sceneCatalog.ts                  # 13-scene catalog, ?demo= aliases & gallery themes
 └── public/
-    ├── gallery/                             # Paired 3-layer WebP backdrop & foreground assets for all 12 scenes
+    ├── gallery/                             # Paired 3-layer WebP backdrop & foreground assets for all 13 scenes
     ├── scenes/                              # Self-hosted WebGPU + Three.js r187 + TSL engine & 4 scenes
     │   └── src/
     │       ├── engine/                      # General-purpose WebGPU + TSL collision framework
@@ -151,7 +153,8 @@ Runtime flags on the top-level URL are forwarded automatically to the embedded W
     ├── telomere/                            # Cryo-EM 3D DNA T-loop stretching & Shelterin docking
     ├── eagle/                               # Winter Eagle aerodynamic birch canopy flight
     ├── mirror/                              # Fogged Mirror condensation shader & Gemini Neon Glass
-    └── bonfire/                             # Volumetric 3D living bonfire hearth
+    ├── bonfire/                             # Volumetric 3D living bonfire hearth
+    └── scenery/                             # Camas County wheat prairie & Sawtooth river landscapes
 ```
 
 ---

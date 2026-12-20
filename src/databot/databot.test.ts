@@ -192,7 +192,7 @@ test('normalizeChannelValue handles logarithmic lux and inversion cleanly', () =
   assert.equal(invFar, 0);
 });
 
-test('all 12 Low Cortisol scenes define complete, valid Databot profiles and hardware keys covered by initial BLE stream', () => {
+test('all Low Cortisol scenes define complete, valid Databot profiles and hardware keys covered by initial BLE stream', () => {
   const superset = new Set(ALL_DATABOT_HARDWARE_KEYS);
   for (const scene of LOW_CORTISOL_SCENES) {
     const profile = getSceneDatabotProfile(scene.id);

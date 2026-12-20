@@ -43,6 +43,7 @@ const WEBCAM_SCENE_TIPS: Record<LowCortisolSceneId, string> = {
   eagle: 'Spread both hands to bank wings smoothly through the birch canopy.',
   mirror: 'Live camera reflection with face breath tracking, palm wiping, and index doodling.',
   bonfire: 'Hold hands near the hearth to warm them and stir glowing embers upward.',
+  scenery: 'Sweep open palms to part golden Camas wheat & trail river ripples; pinch to skip a stone.',
 };
 
 const VOICE_SCENE_TIPS: Record<LowCortisolSceneId, string> = {
@@ -58,6 +59,7 @@ const VOICE_SCENE_TIPS: Record<LowCortisolSceneId, string> = {
   eagle: 'Exhale to ride rising thermal updrafts; a sharp puff cues graceful wingbeats.',
   mirror: 'Warm exhales condense realistic steam across the glass.',
   bonfire: 'Blow softly to oxygenate coals and lift tall flames; a sharp puff showers sparks.',
+  scenery: 'Exhale steadily to roll Chinook wind waves across the prairie; a crisp puff skips a river stone.',
 };
 
 const CAMERA_VIEW_OPTIONS: ReadonlyArray<{ id: CameraViewMode; label: string }> = [

@@ -1,0 +1,572 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Scenery — Low Cortisol</title>
+    <style>
+      :root {
+        --bg: #0c1012;
+        --glass: rgba(14, 16, 15, 0.74);
+        --glass-border: rgba(230, 198, 128, 0.22);
+        --text: rgba(252, 248, 238, 0.94);
+        --muted: rgba(212, 204, 184, 0.72);
+        --accent: #e8c468;
+        --accent-soft: rgba(232, 196, 104, 0.18);
+        --accent-hover: rgba(232, 196, 104, 0.14);
+        --accent-border: rgba(232, 196, 104, 0.52);
+        --accent-ink: #171205;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        background: var(--bg);
+        color: var(--text);
+        font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Roboto, sans-serif;
+        -webkit-font-smoothing: antialiased;
+        user-select: none;
+      }
+
+      #scenery-canvas {
+        position: fixed;
+        inset: 0;
+        display: block;
+        width: 100vw;
+        height: 100vh;
+        cursor: grab;
+        touch-action: none;
+      }
+
+      #scenery-canvas.is-dragging {
+        cursor: grabbing;
+      }
+
+      #hand-overlay {
+        position: fixed;
+        inset: 0;
+        width: 100vw;
+        height: 100vh;
+        pointer-events: none;
+        z-index: 12;
+      }
+
+      #standalone-bar {
+        position: fixed;
+        top: 16px;
+        left: 16px;
+        z-index: 20;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        padding: 4px;
+        border-radius: 12px;
+        background: var(--glass);
+        border: 1px solid var(--glass-border);
+        backdrop-filter: blur(16px);
+        -webkit-backdrop-filter: blur(16px);
+      }
+
+      body.embedded #standalone-bar,
+      body.embedded .sensory-dock,
+      body.vcam-clean #standalone-bar,
+      body.vcam-clean .sensory-dock,
+      body.vcam-clean #controls-panel,
+      body.vcam-clean #phrase-pill {
+        display: none !important;
+      }
+
+      .standalone-title {
+        padding: 0 8px;
+        font-size: 13px;
+        font-weight: 600;
+        color: var(--text);
+      }
+
+      .bar-btn {
+        appearance: none;
+        border: none;
+        border-radius: 8px;
+        padding: 6px 10px;
+        font-size: 12px;
+        font-weight: 500;
+        color: var(--muted);
+        background: transparent;
+        cursor: pointer;
+        transition: background 0.15s ease, color 0.15s ease;
+      }
+
+      .bar-btn:hover,
+      .bar-btn.is-active {
+        color: var(--accent);
+        background: var(--accent-soft);
+      }
+
+      /* Upper-right circular icon sensory dock (standalone mode) */
+      .sensory-dock {
+        position: fixed;
+        top: max(16px, env(safe-area-inset-top));
+        right: max(16px, env(safe-area-inset-right));
+        z-index: 20;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        pointer-events: none;
+      }
+
+      .sensory-btn {
+        position: relative;
+        pointer-events: auto;
+        appearance: none;
+        width: 40px;
+        height: 40px;
+        padding: 0;
+        border-radius: 50%;
+        border: 1px solid var(--glass-border);
+        background: var(--glass);
+        backdrop-filter: blur(14px);
+        -webkit-backdrop-filter: blur(14px);
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.42);
+        color: var(--muted);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        touch-action: manipulation;
+        transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease, transform 0.16s ease;
+      }
+
+      .sensory-btn svg {
+        width: 18px;
+        height: 18px;
+        stroke: currentColor;
+        fill: none;
+        stroke-width: 1.75;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        pointer-events: none;
+      }
+
+      .sensory-btn:hover {
+        color: var(--text);
+        border-color: var(--accent-border);
+        background: var(--accent-hover);
+      }
+
+      .sensory-btn:active {
+        transform: scale(0.95);
+      }
+
+      .sensory-btn.is-active {
+        color: var(--accent-ink);
+        border-color: var(--accent);
+        background: var(--accent);
+        box-shadow: 0 10px 26px rgba(0, 0, 0, 0.52);
+      }
+
+      .sensory-btn.is-loading {
+        animation: pulseLoad 1.1s ease-in-out infinite;
+      }
+
+      @keyframes pulseLoad {
+        0%,
+        100% {
+          opacity: 0.95;
+        }
+        50% {
+          opacity: 0.52;
+        }
+      }
+
+      .sensory-btn .icon-on {
+        display: none;
+      }
+
+      .sensory-btn.is-active .icon-off {
+        display: none;
+      }
+
+      .sensory-btn.is-active .icon-on {
+        display: block;
+      }
+
+      /* Collapsible Upper-Left Options Drawer (SCENE_GUIDE.md) */
+      #controls-panel {
+        position: fixed;
+        top: 64px;
+        left: 16px;
+        z-index: 25;
+        width: min(276px, calc(100vw - 32px));
+        max-height: calc(100vh - 90px);
+        overflow-y: auto;
+        padding: 14px;
+        border-radius: 16px;
+        background: var(--glass);
+        border: 1px solid var(--glass-border);
+        backdrop-filter: blur(20px);
+        -webkit-backdrop-filter: blur(20px);
+        box-shadow: 0 20px 50px rgba(0, 0, 0, 0.54);
+        display: none;
+        flex-direction: column;
+        gap: 12px;
+      }
+
+      #controls-panel.is-open {
+        display: flex;
+      }
+
+      .panel-section {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        padding-bottom: 10px;
+        border-bottom: 1px solid rgba(232, 196, 104, 0.12);
+      }
+
+      .panel-section:last-child {
+        padding-bottom: 0;
+        border-bottom: none;
+      }
+
+      .section-label {
+        font-size: 12px;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--accent);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+      }
+
+      .setting-stack {
+        display: flex;
+        flex-direction: column;
+        gap: 5px;
+      }
+
+      .setting-btn {
+        appearance: none;
+        border: 1px solid var(--glass-border);
+        background: rgba(255, 255, 255, 0.04);
+        color: var(--text);
+        border-radius: 10px;
+        padding: 7px 10px;
+        text-align: left;
+        cursor: pointer;
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        transition: background 0.16s ease, border-color 0.16s ease;
+      }
+
+      .setting-btn:hover {
+        border-color: var(--accent-border);
+        background: var(--accent-hover);
+      }
+
+      .setting-btn.is-active {
+        background: var(--accent-soft);
+        border-color: var(--accent);
+      }
+
+      .setting-name {
+        font-size: 12.5px;
+        font-weight: 600;
+        color: var(--text);
+      }
+
+      .setting-btn.is-active .setting-name {
+        color: var(--accent);
+      }
+
+      .setting-sub {
+        font-size: 11.5px;
+        color: var(--muted);
+      }
+
+      .btn-row {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 6px;
+      }
+
+      .ctrl-btn {
+        appearance: none;
+        border: 1px solid var(--glass-border);
+        background: rgba(255, 255, 255, 0.04);
+        color: var(--text);
+        border-radius: 9px;
+        padding: 7px 10px;
+        font-size: 12px;
+        font-weight: 500;
+        cursor: pointer;
+        transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+      }
+
+      .ctrl-btn:hover {
+        border-color: var(--accent-border);
+        background: var(--accent-hover);
+      }
+
+      .ctrl-btn.gust-btn {
+        grid-column: 1 / -1;
+        background: linear-gradient(135deg, rgba(232, 196, 104, 0.24), rgba(144, 178, 114, 0.16));
+        border-color: rgba(232, 196, 104, 0.5);
+        color: #fff8e6;
+        font-weight: 600;
+      }
+
+      .ctrl-btn.gust-btn.is-active,
+      .ctrl-btn.gust-btn:active {
+        background: linear-gradient(135deg, rgba(232, 196, 104, 0.44), rgba(164, 198, 124, 0.32));
+        border-color: var(--accent);
+      }
+
+      .ctrl-btn.tuner-btn {
+        grid-column: 1 / -1;
+        display: none;
+        border-color: rgba(232, 196, 104, 0.36);
+        color: var(--accent);
+      }
+
+      .ctrl-btn.tuner-btn.is-available {
+        display: block;
+      }
+
+      .ctrl-btn.tuner-btn.is-open {
+        background: var(--accent-soft);
+        border-color: var(--accent);
+      }
+
+      .slider-row {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+      }
+
+      .slider-head {
+        display: flex;
+        justify-content: space-between;
+        font-size: 12px;
+        color: var(--muted);
+      }
+
+      input[type='range'] {
+        width: 100%;
+        accent-color: var(--accent);
+        cursor: pointer;
+      }
+
+      .hint-text {
+        font-size: 13px;
+        line-height: 1.48;
+        color: var(--muted);
+      }
+
+      /* Bottom-center transient feedback pill (SCENE_GUIDE.md) */
+      #phrase-pill {
+        position: fixed;
+        left: 50%;
+        bottom: max(22px, env(safe-area-inset-bottom));
+        transform: translateX(-50%) translateY(8px);
+        z-index: 22;
+        max-width: min(92vw, 540px);
+        padding: 8px 15px;
+        border-radius: 999px;
+        background: var(--glass);
+        border: 1px solid var(--glass-border);
+        backdrop-filter: blur(16px);
+        -webkit-backdrop-filter: blur(16px);
+        box-shadow: 0 12px 34px rgba(0, 0, 0, 0.45);
+        font-size: 12.5px;
+        font-weight: 500;
+        color: var(--text);
+        text-align: center;
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 0.26s ease, transform 0.26s ease;
+      }
+
+      #phrase-pill.is-visible {
+        opacity: 1;
+        transform: translateX(-50%) translateY(0);
+      }
+
+      @media (pointer: coarse) {
+        .sensory-btn {
+          width: 44px;
+          height: 44px;
+        }
+      }
+
+      @media (max-width: 600px) {
+        .sensory-dock {
+          top: calc(max(16px, env(safe-area-inset-top)) + 56px);
+          right: 10px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="scenery-canvas" aria-label="Interactive photorealistic Idaho prairie and mountain river scenery"></canvas>
+    <canvas id="hand-overlay" aria-hidden="true"></canvas>
+
+    <!-- Shown only when opened standalone (hidden when embedded in Low Cortisol host) -->
+    <div id="standalone-bar">
+      <span class="standalone-title">Scenery</span>
+      <button id="btn-standalone-controls" class="bar-btn" type="button">Controls</button>
+    </div>
+
+    <!-- Upper-Right Sensory Dock (standalone mode) -->
+    <div class="sensory-dock" role="toolbar" aria-label="Scenery sound and sensors">
+      <button
+        id="btn-mic"
+        class="sensory-btn"
+        type="button"
+        title="Breath & Sound Mic — exhale to sweep wind waves across the hills"
+        aria-label="Toggle Breath Microphone"
+        aria-pressed="false"
+      >
+        <svg class="icon-off" viewBox="0 0 24 24">
+          <line x1="2" y1="2" x2="22" y2="22" />
+          <path d="M18.89 13.23A7.12 7.12 0 0 0 19 12v-2" />
+          <path d="M5 10v2a7 7 0 0 0 12 5" />
+          <path d="M15 9.34V5a3 3 0 0 0-5.68-1.33" />
+          <path d="M9 9v3a3 3 0 0 0 5.12 2.12" />
+          <line x1="12" y1="19" x2="12" y2="22" />
+        </svg>
+        <svg class="icon-on" viewBox="0 0 24 24">
+          <rect x="9" y="2" width="6" height="11" rx="3" />
+          <path d="M5 10v2a7 7 0 0 0 14 0v-2" />
+          <line x1="12" y1="19" x2="12" y2="22" />
+        </svg>
+      </button>
+
+      <button
+        id="btn-hands"
+        class="sensory-btn"
+        type="button"
+        title="Webcam Hands — sweep palms to part wheat & ripple water, pinch to skip stones"
+        aria-label="Toggle Webcam Hand Tracking"
+        aria-pressed="false"
+      >
+        <svg class="icon-off" viewBox="0 0 24 24">
+          <path d="M18 11V6a2 2 0 0 0-4 0" />
+          <path d="M14 10V4a2 2 0 0 0-4 0v2" />
+          <path d="M10 10.5V6a2 2 0 0 0-4 0v8" />
+          <path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15" />
+          <line x1="2" y1="2" x2="22" y2="22" />
+        </svg>
+        <svg class="icon-on" viewBox="0 0 24 24">
+          <path d="M18 11V6a2 2 0 0 0-4 0" />
+          <path d="M14 10V4a2 2 0 0 0-4 0v2" />
+          <path d="M10 10.5V6a2 2 0 0 0-4 0v8" />
+          <path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15" />
+        </svg>
+      </button>
+
+      <button
+        id="btn-audio"
+        class="sensory-btn"
+        type="button"
+        title="Idaho Prairie & Sawtooth River Soundscape"
+        aria-label="Toggle Scenery Soundscape"
+        aria-pressed="false"
+      >
+        <svg class="icon-off" viewBox="0 0 24 24">
+          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+          <line x1="23" y1="9" x2="17" y2="15" />
+          <line x1="17" y1="9" x2="23" y2="15" />
+        </svg>
+        <svg class="icon-on" viewBox="0 0 24 24">
+          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+          <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+          <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
+        </svg>
+      </button>
+    </div>
+
+    <!-- Collapsible Upper-Left Options Drawer -->
+    <aside id="controls-panel" aria-label="Scenery Options">
+      <div class="panel-section">
+        <div class="section-label"><span>Landscape</span></div>
+        <div class="setting-stack">
+          <button id="btn-set-camas" class="setting-btn is-active" type="button">
+            <span class="setting-name">Camas Prairie</span>
+            <span class="setting-sub">Camas County, ID · Rolling Wheat &amp; Soldier Mtns</span>
+          </button>
+          <button id="btn-set-sawtooth" class="setting-btn" type="button">
+            <span class="setting-name">Sawtooth River</span>
+            <span class="setting-sub">Sawtooth Valley, ID · Freestone River, Pines &amp; Granite</span>
+          </button>
+          <button id="btn-set-serenity" class="setting-btn" type="button">
+            <span class="setting-name">Coastal Bluff</span>
+            <span class="setting-sub">Misty Headland · Emerald Gusts &amp; Sunlit Sea</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="panel-section">
+        <div class="section-label"><span>Atmosphere</span></div>
+        <div class="slider-row">
+          <div class="slider-head">
+            <span>Prairie Wind</span>
+            <span id="val-wind">66%</span>
+          </div>
+          <input id="range-wind" type="range" min="0.10" max="1.60" step="0.02" value="0.66" />
+        </div>
+        <div class="slider-row">
+          <div class="slider-head">
+            <span>Sun Elevation</span>
+            <span id="val-sun">28%</span>
+          </div>
+          <input id="range-sun" type="range" min="0.06" max="0.92" step="0.02" value="0.28" />
+        </div>
+        <div class="slider-row">
+          <div class="slider-head">
+            <span>Cloud &amp; Mist</span>
+            <span id="val-clouds">62%</span>
+          </div>
+          <input id="range-clouds" type="range" min="0.12" max="0.94" step="0.02" value="0.62" />
+        </div>
+        <div class="slider-row">
+          <div class="slider-head">
+            <span>Harvest Gold</span>
+            <span id="val-warmth">76%</span>
+          </div>
+          <input id="range-warmth" type="range" min="0.08" max="1.0" step="0.02" value="0.76" />
+        </div>
+      </div>
+
+      <div class="panel-section">
+        <div class="section-label"><span>Field Actions</span></div>
+        <div class="btn-row">
+          <button id="btn-gust" class="ctrl-btn gust-btn" type="button">Hold for Chinook Gust (Space)</button>
+          <button id="btn-skip" class="ctrl-btn" type="button">Skip Stone / Gust</button>
+          <button id="btn-recenter" class="ctrl-btn" type="button">Recenter View</button>
+          <button id="btn-open-tuner" class="ctrl-btn tuner-btn" type="button">Visual Tuner (`)</button>
+        </div>
+      </div>
+
+      <div class="panel-section">
+        <div class="hint-text">
+          Sweep cursor, touch, or <strong>webcam hands</strong> to part wheat &amp; trail river wakes · Tap water (or pinch)
+          to skip a stone · Exhale via mic or pair <strong>Databot</strong> to steer wind, sun, mist &amp; aurora.
+        </div>
+      </div>
+    </aside>
+
+    <div id="phrase-pill" role="status" aria-live="polite"></div>
+
+    <script type="module" src="./main.js"></script>
+  </body>
+</html>

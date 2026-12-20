@@ -10,7 +10,7 @@ Compact reference for adding new interactive scenes to `low-cortisol` so every s
 
 1. **WebGPU Engine Scenes (`moss`, `snow`, `dog`, `film`)**: Live in `public/scenes/src/examples/` and are bundled into `dist/scenes/bundle.js` by `scripts/build-scenes-bundle.mjs`. Do **not** alter their default `HandInput.js` behavior unless explicitly requested.
 2. **Native React 2D Canvas (`arc`)**: Rendered directly in `src/App.tsx` with its dedicated MediaPipe hand tracker (`src/vision/handTracker.ts`) and 3-state camera view (`full` / `dim` / `off`).
-3. **Standalone Zero-Build 3D WebGL Scenes (`rocky`, `yeti`) — Recommended for new character/3D scenes**:
+3. **Standalone Zero-Build 3D WebGL Scenes (`rocky`, `yeti`, `stephenson`, `telomere`, `eagle`, `mirror`, `bonfire`, `scenery`) — Recommended for new character/3D scenes**:
    - Live in `public/<scene-id>/` (`index.html`, `main.js`, mesh/physics/audio/hands modules).
    - Import Three.js directly from CDN ESM (`https://cdn.jsdelivr.net/npm/three@0.172.0/build/three.module.js`) — **avoid bare `'three'` imports** inside `public/` or Vite dev scripts.
    - Copied verbatim into `dist/<scene-id>/` by `vite build` with zero impact on `dist/scenes/bundle.js`.

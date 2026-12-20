@@ -294,6 +294,41 @@ export const SCENE_DATABOT_PROFILES: Record<LowCortisolSceneId, SceneDatabotProf
       { targetId: 'synthesize', sensorId: 'shake', enabled: true, influence: 0.8, smoothing: 0.25, invert: false, useRoomZero: false },
     ],
   },
+
+  scenery: {
+    sceneId: 'scenery',
+    presetName: 'Idaho Field Station',
+    presetSummary:
+      'Sound & breath roll wind waves across Camas wheat, tilt steers gaze & wind, light shifts sun elevation, ToF parts stalks & river riffles, spin switches landscapes',
+    targets: [
+      { id: 'windSpeed', label: 'Prairie Wind', description: 'Wind-wave speed across wheat & pines', kind: 'continuous', min: 0.35, max: 2.4, neutral: 1.0, unit: 'x' },
+      { id: 'windSteer', label: 'Wind & Gaze Left ↔ Right', description: 'Tilt X steers wind direction & horizon pan', kind: 'bipolar', min: -1.0, max: 1.0, neutral: 0.0 },
+      { id: 'elevation', label: 'Horizon Pitch Up ↔ Down', description: 'Tilt Y lifts view toward Sawtooth & Soldier peaks', kind: 'bipolar', min: -1.0, max: 1.0, neutral: 0.0 },
+      { id: 'sunLight', label: 'Sun Elevation', description: 'Ambient lux shifts Dawn → Golden Hour → High Sky', kind: 'continuous', min: 0.06, max: 0.90, neutral: 0.36 },
+      { id: 'mist', label: 'Breath Mist & Clouds', description: 'Warm breath condenses valley mist & storm-break clouds', kind: 'continuous', min: 0.0, max: 1.0, neutral: 0.0 },
+      { id: 'riverFlow', label: 'ToF Parting & Riffles', description: 'Hover hand over ToF sensor to part wheat & surge river flow', kind: 'continuous', min: 1.0, max: 2.2, neutral: 1.0, unit: 'x' },
+      { id: 'aurora', label: 'Idaho Northern Lights', description: 'Magnetic field unfurls polar lights over the mountains', kind: 'continuous', min: 0.0, max: 1.0, neutral: 0.0 },
+      { id: 'uvSunbeams', label: 'UV Crepuscular Rays', description: 'UVa sunlight intensifies dramatic cloud-break sunbeams', kind: 'continuous', min: 0.0, max: 1.0, neutral: 0.0 },
+      { id: 'warmth', label: 'Harvest Gold Season', description: 'Temperature ripens spring wheat into August gold', kind: 'continuous', min: 0.15, max: 1.0, neutral: 0.70 },
+      { id: 'skyTint', label: 'RGB Sky & Water Cast', description: 'Optical RGB sensor tints clouds & river reflections live', kind: 'continuous', min: 0.0, max: 1.0, neutral: 0.0 },
+      { id: 'gust', label: 'Chinook Gust / Skip Stone', description: 'Shake to roll a wind wave or skip a flat river stone', kind: 'trigger', min: 0, max: 1, neutral: 0 },
+      { id: 'biomeCycle', label: 'Switch Landscape (180°)', description: 'Spin Databot ≥180° between Camas Prairie & Sawtooth River', kind: 'trigger', min: 0, max: 1, neutral: 0 },
+    ],
+    defaultBindings: [
+      { targetId: 'windSpeed', sensorId: 'sound', enabled: true, influence: 0.85, smoothing: 0.62, invert: false, useRoomZero: false },
+      { targetId: 'windSteer', sensorId: 'roll', enabled: true, influence: 0.85, smoothing: 0.68, invert: false, useRoomZero: false },
+      { targetId: 'elevation', sensorId: 'pitch', enabled: true, influence: 0.82, smoothing: 0.68, invert: false, useRoomZero: false },
+      { targetId: 'sunLight', sensorId: 'light', enabled: true, influence: 0.85, smoothing: 0.76, invert: false, useRoomZero: false },
+      { targetId: 'mist', sensorId: 'humidity', enabled: true, influence: 0.9, smoothing: 0.6, invert: false, useRoomZero: true },
+      { targetId: 'riverFlow', sensorId: 'distance', enabled: true, influence: 0.9, smoothing: 0.52, invert: true, useRoomZero: false },
+      { targetId: 'aurora', sensorId: 'magnet', enabled: true, influence: 0.9, smoothing: 0.65, invert: false, useRoomZero: true },
+      { targetId: 'uvSunbeams', sensorId: 'uva', enabled: true, influence: 0.9, smoothing: 0.6, invert: false, useRoomZero: false },
+      { targetId: 'warmth', sensorId: 'temp', enabled: false, influence: 0.85, smoothing: 0.75, invert: false, useRoomZero: true },
+      { targetId: 'skyTint', sensorId: 'rgbHue', enabled: false, influence: 0.9, smoothing: 0.65, invert: false, useRoomZero: false },
+      { targetId: 'gust', sensorId: 'shake', enabled: true, influence: 0.78, smoothing: 0.24, invert: false, useRoomZero: false },
+      { targetId: 'biomeCycle', sensorId: 'spin', enabled: true, influence: 0.92, smoothing: 0.0, invert: false, useRoomZero: false },
+    ],
+  },
 };
 
 export interface YetiDatabotPreset {
